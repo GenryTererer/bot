@@ -231,6 +231,30 @@
           <div id="dailyCheckinGrid" class="grid grid-cols-4 gap-1.5"></div>
         </div>
 
+        <!-- Поле для секретного промокода от Купидона -->
+        <div class="bg-white border border-cupid-blush rounded-2xl p-3 shadow-sm">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-black text-cupid-dark">🎟️ Секретный промокод</span>
+            <span class="text-[11px] font-bold text-cupid-gold">+50 ✨</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <input
+              id="promoInput"
+              type="text"
+              placeholder="Введи секретное слово..."
+              class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-cupid-blushSoft/60 border border-cupid-blush text-xs font-extrabold text-cupid-dark placeholder:text-cupid-burgundy/45 focus:outline-none focus:border-cupid-burgundy"
+            />
+            <button
+              id="promoApplyBtn"
+              type="button"
+              class="btn-primary px-3.5 py-2 rounded-xl text-xs font-extrabold shrink-0 cursor-pointer"
+            >
+              Ввести ✨
+            </button>
+          </div>
+          <div id="promoFeedback" class="mt-1.5 text-[11px] font-bold text-cupid-burgundy min-h-[16px]"></div>
+        </div>
+
         <!-- Список этапов -->
         <div id="daysContainer" class="space-y-2.5">
           <!-- Карточки генерятся через JS -->
@@ -348,6 +372,9 @@
     const DAILY_LOGIN_REWARD = 40; // Ежедневный бонус входа
     const DAILY_MERGE_CAP = 120;   // Дневной лимит звёздочек ✨ для 2048
     const DAILY_GAME_CAP = 100;    // Дневной лимит звёздочек ✨ для игр Дней 2–4
+    const SECRET_PROMOS = {
+      'ЛЮБИМАЯ': 50,
+    };
 
     const QUEST_DAYS = [
       {
@@ -456,27 +483,27 @@
 
     const saved = loadSavedState();
     const initialStartDate = saved && saved.startDate ? saved.startDate : new Date().toISOString();
-    const todayKey = new Date().toISOString().slice(0, 10);
-
-    function computeUnlockedDay(startIso, manualMax = 1) {
+    const todayKey = new Date().toDateString();
+    function computeUnlockedDay(startIso, manualMax = 2) {
       try {
         const start = new Date(startIso);
         const now = new Date();
         const startMidnight = new Date(start.getFullYear(), start.getMonth(), start.getDate());
         const nowMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
         const diffDays = Math.floor((nowMidnight - startMidnight) / (1000 * 60 * 60 * 24));
-        const byCalendar = Math.min(4, Math.max(1, diffDays + 1));
-        return Math.min(4, Math.max(byCalendar, manualMax || 1));
+        const byCalendar = Math.min(4, Math.max(2, diffDays + 1));
+        return Math.min(4, Math.max(byCalendar, manualMax || 2));
       } catch (e) {
-        return 1;
+        return 2;
       }
     }
 
     const state = {
       activeTab: 'days',
       startDate: initialStartDate,
-      unlockedDay: computeUnlockedDay(initialStartDate, saved?.unlockedDay || 1),
+      unlockedDay: computeUnlockedDay(initialStartDate, saved?.unlockedDay || 2),
       claimedCheckinDays: Array.isArray(saved?.claimedCheckinDays) ? saved.claimedCheckinDays : [],
+      claimedPromos: Array.isArray(saved?.claimedPromos) ? saved.claimedPromos : [],
       points: typeof saved?.points === 'number' ? saved.points : 0,
       completedDays: saved?.completedDays && typeof saved.completedDays === 'object' ? saved.completedDays : {},
       claimedGifts: Array.isArray(saved?.claimedGifts) ? saved.claimedGifts : [],
@@ -495,6 +522,7 @@
             startDate: state.startDate,
             unlockedDay: state.unlockedDay,
             claimedCheckinDays: state.claimedCheckinDays,
+            claimedPromos: state.claimedPromos,
             points: state.points,
             completedDays: state.completedDays,
             claimedGifts: state.claimedGifts,
@@ -746,7 +774,7 @@
           q: '3/4. Какое главное правило получения подарков от Купидона?',
           options: [
             'Никакой диеты на сладости и улыбки 🍬✨',
-            'Сначала станцевать ламбаду 💃',
+            'Сначала станцевать ламбаду перед холодильником 💃',
             'Сдать экзамен на знание всех мемов про котиков 🎓',
           ],
           correct: 0,
@@ -1600,6 +1628,42 @@
         saveState();
         updateHeaderUI();
         renderDays();
+      });
+
+      const promoInput = document.getElementById('promoInput');
+      const promoBtn = document.getElementById('promoApplyBtn');
+      const promoFeedback = document.getElementById('promoFeedback');
+
+      const applySecretPromo = () => {
+        const code = (promoInput.value || '').trim().toUpperCase();
+        if (!code) {
+          promoFeedback.className = 'mt-1.5 text-[11px] font-bold text-rose-600 min-h-[16px]';
+          promoFeedback.textContent = 'Сначала введи кодовое слово 😉';
+          return;
+        }
+        if (!(code in SECRET_PROMOS)) {
+          promoFeedback.className = 'mt-1.5 text-[11px] font-bold text-rose-600 min-h-[16px]';
+          promoFeedback.textContent = 'Неверный промокод. Попробуй другое слово ✨';
+          return;
+        }
+        if (state.claimedPromos.includes(code)) {
+          promoFeedback.className = 'mt-1.5 text-[11px] font-bold text-amber-700 min-h-[16px]';
+          promoFeedback.textContent = 'Этот промокод уже активирован ✅';
+          return;
+        }
+        const reward = SECRET_PROMOS[code];
+        state.claimedPromos.push(code);
+        state.points += reward;
+        saveState();
+        updateHeaderUI();
+        promoInput.value = '';
+        promoFeedback.className = 'mt-1.5 text-[11px] font-bold text-emerald-700 min-h-[16px]';
+        promoFeedback.textContent = `Промокод «${code}» активирован! +${reward} ✨`;
+      };
+
+      promoBtn.addEventListener('click', applySecretPromo);
+      promoInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') applySecretPromo();
       });
 
       document.getElementById('closeChallengeBtn').addEventListener('click', closeChallengeModal);
