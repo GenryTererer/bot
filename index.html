@@ -163,7 +163,7 @@
               title="Открыть все дни для проверки"
               class="px-2 py-1.5 rounded-xl bg-cupid-blushSoft border border-cupid-blush text-[10px] font-extrabold text-cupid-burgundy cursor-pointer active:scale-95"
             >
-              🔓
+              🔓 Все дни
             </button>
           </div>
         </div>
@@ -891,12 +891,15 @@
         </div>
         <div class="grid grid-cols-3 gap-1.5 mt-2">
           <div></div>
-          <button type="button" data-dir="up" class="btn-soft py-2 rounded-xl font-black text-sm cursor-pointer">⬆️</button>
+          <button type="button" data-dir="up" class="m2048-dir btn-soft py-2 rounded-xl text-sm font-black cursor-pointer">⬆️</button>
           <div></div>
-          <button type="button" data-dir="left" class="btn-soft py-2 rounded-xl font-black text-sm cursor-pointer">⬅️</button>
-          <button type="button" data-dir="down" class="btn-soft py-2 rounded-xl font-black text-sm cursor-pointer">⬇️</button>
-          <button type="button" data-dir="right" class="btn-soft py-2 rounded-xl font-black text-sm cursor-pointer">➡️</button>
+          <button type="button" data-dir="left" class="m2048-dir btn-soft py-2 rounded-xl text-sm font-black cursor-pointer">⬅️</button>
+          <button type="button" data-dir="down" class="m2048-dir btn-soft py-2 rounded-xl text-sm font-black cursor-pointer">⬇️</button>
+          <button type="button" data-dir="right" class="m2048-dir btn-soft py-2 rounded-xl text-sm font-black cursor-pointer">➡️</button>
         </div>
+        <button id="m2048RestartBtn" type="button" class="btn-soft w-full mt-2.5 py-2 rounded-xl text-xs font-extrabold cursor-pointer">
+          🔄 Новая игра 2048
+        </button>
       `;
 
       const boardEl = container.querySelector('#m2048Board');
@@ -904,22 +907,22 @@
       const capEl = container.querySelector('#m2048Cap');
       const toastEl = container.querySelector('#m2048Toast');
 
-      function renderBoard() {
+      function drawBoard() {
         boardEl.innerHTML = '';
         for (let r = 0; r < 4; r++) {
           for (let c = 0; c < 4; c++) {
             const val = grid[r][c];
+            const tile = document.createElement('div');
             const meta = TILE_META[val] || { emoji: '✨', bg: '#3E0D1C', fg: '#FFF9F5' };
-            const cell = document.createElement('div');
-            cell.className = 'aspect-square rounded-xl flex flex-col items-center justify-center font-black border border-cupid-blush/80';
+            tile.className = 'aspect-square rounded-xl flex flex-col items-center justify-center border border-cupid-blush/80 shadow-xs transition-all';
             if (val === 0) {
-              cell.style.background = 'rgba(255,255,255,0.6)';
+              tile.style.background = 'rgba(255,255,255,0.55)';
             } else {
-              cell.style.background = meta.bg;
-              cell.style.color = meta.fg;
-              cell.innerHTML = `<span class="text-lg leading-none">${meta.emoji}</span><span class="text-[11px] mt-0.5">${val}</span>`;
+              tile.style.background = meta.bg;
+              tile.style.color = meta.fg;
+              tile.innerHTML = `<span class="text-lg leading-none">${meta.emoji}</span><span class="text-[11px] font-black mt-0.5">${val}</span>`;
             }
-            boardEl.appendChild(cell);
+            boardEl.appendChild(tile);
           }
         }
         scoreEl.textContent = String(roundScore);
@@ -928,169 +931,277 @@
 
       function slideLine(line) {
         const filtered = line.filter((v) => v !== 0);
-        const merged = [];
-        let moved = false;
-        let gainedStars = 0;
+        const result = [];
+        let gainedPoints = 0;
+        let newlyFormed = [];
 
         for (let i = 0; i < filtered.length; i++) {
           if (i + 1 < filtered.length && filtered[i] === filtered[i + 1]) {
-            const nextVal = filtered[i] * 2;
-            merged.push(nextVal);
-            roundScore += nextVal;
-            gainedStars += awardMergeStars(nextVal);
+            const merged = filtered[i] * 2;
+            result.push(merged);
+            gainedPoints += merged;
+            newlyFormed.push(merged);
             i += 1;
           } else {
-            merged.push(filtered[i]);
+            result.push(filtered[i]);
           }
         }
-        while (merged.length < 4) merged.push(0);
-        for (let i = 0; i < 4; i++) {
-          if (merged[i] !== line[i]) moved = true;
-        }
-        return { line: merged, moved, gainedStars };
+        while (result.length < 4) result.push(0);
+        return { result, gainedPoints, newlyFormed };
       }
 
       function move(dir) {
-        let anyMoved = false;
-        let totalStars = 0;
+        let moved = false;
+        let totalGained = 0;
+        let allNewTiles = [];
 
         if (dir === 'left' || dir === 'right') {
           for (let r = 0; r < 4; r++) {
             const row = dir === 'left' ? [...grid[r]] : [...grid[r]].reverse();
-            const res = slideLine(row);
-            if (res.moved) anyMoved = true;
-            totalStars += res.gainedStars;
-            grid[r] = dir === 'left' ? res.line : res.line.reverse();
+            const { result, gainedPoints, newlyFormed } = slideLine(row);
+            const finalRow = dir === 'left' ? result : result.reverse();
+            if (finalRow.some((v, idx) => v !== grid[r][idx])) moved = true;
+            grid[r] = finalRow;
+            totalGained += gainedPoints;
+            allNewTiles.push(...newlyFormed);
           }
         } else {
           for (let c = 0; c < 4; c++) {
             const col = [grid[0][c], grid[1][c], grid[2][c], grid[3][c]];
-            const work = dir === 'up' ? col : [...col].reverse();
-            const res = slideLine(work);
-            if (res.moved) anyMoved = true;
-            totalStars += res.gainedStars;
-            const out = dir === 'up' ? res.line : res.line.reverse();
-            for (let r = 0; r < 4; r++) grid[r][c] = out[r];
+            const oriented = dir === 'up' ? col : col.reverse();
+            const { result, gainedPoints, newlyFormed } = slideLine(oriented);
+            const finalCol = dir === 'up' ? result : result.reverse();
+            for (let r = 0; r < 4; r++) {
+              if (finalCol[r] !== grid[r][c]) moved = true;
+              grid[r][c] = finalCol[r];
+            }
+            totalGained += gainedPoints;
+            allNewTiles.push(...newlyFormed);
           }
         }
 
-        if (anyMoved) {
-          spawnTile();
-          if (roundScore > state.bestMergeScore) {
-            state.bestMergeScore = roundScore;
-            saveState();
-            updateHeaderUI();
-          }
-          if (totalStars > 0) {
-            toastEl.textContent = `Комбинация 32+! Начислено +${totalStars} ✨`;
-          }
-          renderBoard();
+        if (!moved) return;
+
+        roundScore += totalGained;
+        if (roundScore > state.bestMergeScore) {
+          state.bestMergeScore = roundScore;
+          saveState();
+          updateHeaderUI();
         }
+
+        let starsEarnedThisMove = 0;
+        allNewTiles.forEach((v) => {
+          starsEarnedThisMove += awardMergeStars(v);
+        });
+
+        if (starsEarnedThisMove > 0) {
+          toastEl.textContent = `Отличное слияние! +${starsEarnedThisMove} ✨`;
+        }
+
+        spawnTile();
+        drawBoard();
       }
 
-      container.querySelectorAll('[data-dir]').forEach((btn) => {
+      container.querySelectorAll('.m2048-dir').forEach((btn) => {
         btn.addEventListener('click', () => move(btn.dataset.dir));
       });
 
-      let startX = 0;
-      let startY = 0;
+      container.querySelector('#m2048RestartBtn').addEventListener('click', () => {
+        grid = Array.from({ length: 4 }, () => Array(4).fill(0));
+        roundScore = 0;
+        toastEl.textContent = 'Новая партия! Собирай комбинации 32+ для ✨';
+        spawnTile();
+        spawnTile();
+        drawBoard();
+      });
+
+      let touchStartX = 0;
+      let touchStartY = 0;
       boardEl.addEventListener('touchstart', (e) => {
-        if (!e.touches[0]) return;
-        startX = e.touches[0].clientX;
-        startY = e.touches[0].clientY;
+        if (!e.touches.length) return;
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
       }, { passive: true });
 
       boardEl.addEventListener('touchend', (e) => {
-        if (!e.changedTouches[0]) return;
-        const dx = e.changedTouches[0].clientX - startX;
-        const dy = e.changedTouches[0].clientY - startY;
-        if (Math.max(Math.abs(dx), Math.abs(dy)) < 22) return;
-        if (Math.abs(dx) > Math.abs(dy)) move(dx > 0 ? 'right' : 'left');
-        else move(dy > 0 ? 'down' : 'up');
-      });
+        if (!e.changedTouches.length) return;
+        const dx = e.changedTouches[0].clientX - touchStartX;
+        const dy = e.changedTouches[0].clientY - touchStartY;
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+        if (Math.abs(dx) > Math.abs(dy)) {
+          move(dx > 0 ? 'right' : 'left');
+        } else {
+          move(dy > 0 ? 'down' : 'up');
+        }
+      }, { passive: true });
 
       const onKey = (e) => {
-        if (e.key === 'ArrowUp') move('up');
-        if (e.key === 'ArrowDown') move('down');
-        if (e.key === 'ArrowLeft') move('left');
-        if (e.key === 'ArrowRight') move('right');
+        const map = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
+        if (map[e.key]) {
+          e.preventDefault();
+          move(map[e.key]);
+        }
       };
       window.addEventListener('keydown', onKey);
       state.activeCleanup = () => window.removeEventListener('keydown', onKey);
 
-      renderBoard();
+      drawBoard();
     }
 
-    // ==================== 3. ИГРА ДНЯ 2: ТРИ В РЯД (6×6) ====================
+    // ==================== 3. ИГРА ДНЯ 2: ТРИ В РЯД (6×6 + СПЕЦ-КРИСТАЛЛЫ + ПЕРЕМЕШИВАНИЕ) ====================
     function renderMatch3Challenge(container, day) {
       const SYMBOLS = ['💖', '🍬', '🌷', '🧸', '🎀', '✨'];
       const SIZE = 6;
       let movesLeft = 18;
       let score = 0;
+      let shufflesLeft = 1;
       let selected = null;
       let board = [];
 
-      function randomSym() {
-        return SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)];
+      function randomCell() {
+        return { sym: SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)], special: null };
       }
 
       function initBoard() {
-        board = Array.from({ length: SIZE }, () => Array.from({ length: SIZE }, randomSym));
-        while (findMatches().size > 0) {
-          for (const key of findMatches()) {
+        board = Array.from({ length: SIZE }, () => Array.from({ length: SIZE }, randomCell));
+        while (analyzeMatches().cells.size > 0) {
+          for (const key of analyzeMatches().cells) {
             const [r, c] = key.split(',').map(Number);
-            board[r][c] = randomSym();
+            board[r][c] = randomCell();
           }
         }
       }
 
-      function findMatches() {
-        const matched = new Set();
+      function analyzeMatches() {
+        const cells = new Set();
+        const spawns = [];
+
+        // Горизонтальные линии (3, 4, 5+)
         for (let r = 0; r < SIZE; r++) {
-          for (let c = 0; c < SIZE - 2; c++) {
-            const v = board[r][c];
-            if (v && v === board[r][c + 1] && v === board[r][c + 2]) {
-              matched.add(`${r},${c}`);
-              matched.add(`${r},${c + 1}`);
-              matched.add(`${r},${c + 2}`);
+          let c = 0;
+          while (c < SIZE) {
+            const sym = board[r][c].sym;
+            let len = 1;
+            while (c + len < SIZE && board[r][c + len].sym === sym) len++;
+            if (len >= 3) {
+              for (let k = 0; k < len; k++) cells.add(`${r},${c + k}`);
+              const midC = c + Math.floor(len / 2);
+              if (len >= 5) spawns.push({ r, c: midC, sym, special: 'rainbow' });
+              else if (len === 4) spawns.push({ r, c: midC, sym, special: 'arrow' });
             }
+            c += len;
           }
         }
+
+        // Вертикальные линии (3, 4, 5+)
         for (let c = 0; c < SIZE; c++) {
-          for (let r = 0; r < SIZE - 2; r++) {
-            const v = board[r][c];
-            if (v && v === board[r + 1][c] && v === board[r + 2][c]) {
-              matched.add(`${r},${c}`);
-              matched.add(`${r + 1},${c}`);
-              matched.add(`${r + 2},${c}`);
+          let r = 0;
+          while (r < SIZE) {
+            const sym = board[r][c].sym;
+            let len = 1;
+            while (r + len < SIZE && board[r + len][c].sym === sym) len++;
+            if (len >= 3) {
+              for (let k = 0; k < len; k++) cells.add(`${r + k},${c}`);
+              const midR = r + Math.floor(len / 2);
+              if (len >= 5) spawns.push({ r: midR, c, sym, special: 'rainbow' });
+              else if (len === 4) spawns.push({ r: midR, c, sym, special: 'arrow' });
+            }
+            r += len;
+          }
+        }
+
+        return { cells, spawns };
+      }
+
+      function expandSpecialEffects(matchedSet) {
+        const queue = Array.from(matchedSet);
+        const visitedSpecials = new Set();
+
+        while (queue.length > 0) {
+          const key = queue.shift();
+          if (visitedSpecials.has(key)) continue;
+          visitedSpecials.add(key);
+
+          const [r, c] = key.split(',').map(Number);
+          const cell = board[r]?.[c];
+          if (!cell || !cell.special) continue;
+
+          if (cell.special === 'arrow') {
+            // Стрела Купидона сметает весь ряд и столбец
+            for (let cc = 0; cc < SIZE; cc++) {
+              const k = `${r},${cc}`;
+              if (!matchedSet.has(k)) { matchedSet.add(k); queue.push(k); }
+            }
+            for (let rr = 0; rr < SIZE; rr++) {
+              const k = `${rr},${c}`;
+              if (!matchedSet.has(k)) { matchedSet.add(k); queue.push(k); }
+            }
+          } else if (cell.special === 'rainbow') {
+            // Золотое сердце убирает все кристаллы того же типа с поля
+            const targetSym = cell.sym;
+            for (let rr = 0; rr < SIZE; rr++) {
+              for (let cc = 0; cc < SIZE; cc++) {
+                if (board[rr][cc].sym === targetSym) {
+                  const k = `${rr},${cc}`;
+                  if (!matchedSet.has(k)) { matchedSet.add(k); queue.push(k); }
+                }
+              }
             }
           }
         }
-        return matched;
       }
 
       function resolveCascades() {
         let totalCleared = 0;
-        let matches = findMatches();
-        while (matches.size > 0) {
-          totalCleared += matches.size;
-          for (const key of matches) {
+        let createdBooster = null;
+        let analysis = analyzeMatches();
+
+        while (analysis.cells.size > 0) {
+          expandSpecialEffects(analysis.cells);
+          totalCleared += analysis.cells.size;
+
+          for (const key of analysis.cells) {
             const [r, c] = key.split(',').map(Number);
             board[r][c] = null;
           }
+
+          // Создаём спец-кристаллы за комбинации 4 и 5 в ряд
+          for (const sp of analysis.spawns) {
+            board[sp.r][sp.c] = { sym: sp.sym, special: sp.special };
+            createdBooster = sp.special;
+          }
+
+          // Падение кристаллов вниз и заполнение новых
           for (let c = 0; c < SIZE; c++) {
             const col = [];
             for (let r = SIZE - 1; r >= 0; r--) {
               if (board[r][c] !== null) col.push(board[r][c]);
             }
-            while (col.length < SIZE) col.push(randomSym());
+            while (col.length < SIZE) col.push(randomCell());
             for (let r = SIZE - 1, idx = 0; r >= 0; r--, idx++) {
               board[r][c] = col[idx];
             }
           }
-          matches = findMatches();
+
+          analysis = analyzeMatches();
         }
-        return totalCleared;
+        return { totalCleared, createdBooster };
+      }
+
+      function shuffleBoardCells() {
+        const flat = [];
+        for (let r = 0; r < SIZE; r++) {
+          for (let c = 0; c < SIZE; c++) flat.push(board[r][c]);
+        }
+        for (let i = flat.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [flat[i], flat[j]] = [flat[j], flat[i]];
+        }
+        for (let r = 0, idx = 0; r < SIZE; r++) {
+          for (let c = 0; c < SIZE; c++, idx++) board[r][c] = flat[idx];
+        }
+        // Если после перемешивания сразу сложились линии — засчитываем бесплатный каскад!
+        return resolveCascades();
       }
 
       initBoard();
@@ -1103,11 +1214,16 @@
         </div>
         <div id="m3Grid" class="grid grid-cols-6 gap-1.5 p-2 rounded-2xl bg-cupid-blushSoft border border-cupid-blush"></div>
         <div id="m3Msg" class="text-center text-xs font-bold text-cupid-burgundy mt-2 min-h-[18px]">
-          Выбери два соседних символа, чтобы собрать 3 в ряд
+          4 в ряд → 🏹 Стрела • 5 в ряд → 🌟 Золотое сердце
         </div>
-        <button id="m3ResetBtn" type="button" class="hidden btn-primary w-full mt-2.5 py-2.5 rounded-xl text-xs font-extrabold cursor-pointer">
-          🔄 Новый раунд
-        </button>
+        <div class="flex items-center gap-2 mt-2">
+          <button id="m3ShuffleBtn" type="button" class="btn-soft flex-1 py-2.5 px-3 rounded-xl text-xs font-extrabold cursor-pointer">
+            🔀 Перемешать (${shufflesLeft})
+          </button>
+          <button id="m3ResetBtn" type="button" class="hidden btn-primary flex-1 py-2.5 px-3 rounded-xl text-xs font-extrabold cursor-pointer">
+            🔄 Новый раунд
+          </button>
+        </div>
       `;
 
       const gridEl = container.querySelector('#m3Grid');
@@ -1115,21 +1231,36 @@
       const scoreEl = container.querySelector('#m3Score');
       const capEl = container.querySelector('#m3Cap');
       const msgEl = container.querySelector('#m3Msg');
+      const shuffleBtn = container.querySelector('#m3ShuffleBtn');
       const resetBtn = container.querySelector('#m3ResetBtn');
 
       function draw() {
         gridEl.innerHTML = '';
         for (let r = 0; r < SIZE; r++) {
           for (let c = 0; c < SIZE; c++) {
+            const cell = board[r][c];
             const isSel = selected && selected.r === r && selected.c === c;
             const btn = document.createElement('button');
             btn.type = 'button';
-            btn.className = `aspect-square rounded-xl text-xl flex items-center justify-center border transition cursor-pointer ${
+            btn.className = `relative aspect-square rounded-xl text-xl flex items-center justify-center border transition cursor-pointer ${
               isSel
                 ? 'bg-cupid-goldLight border-cupid-gold scale-105 shadow-sm'
+                : cell.special === 'rainbow'
+                ? 'bg-gradient-to-br from-amber-100 to-cupid-goldLight border-cupid-gold shadow-sm'
+                : cell.special === 'arrow'
+                ? 'bg-cupid-blushSoft border-cupid-rose shadow-sm'
                 : 'bg-white border-cupid-blush active:scale-95'
             }`;
-            btn.textContent = board[r][c];
+            btn.innerHTML = `
+              <span>${cell.sym}</span>
+              ${
+                cell.special
+                  ? `<span class="absolute -top-1 -right-1 text-[11px] leading-none bg-white rounded-full px-0.5 shadow-sm">${
+                      cell.special === 'rainbow' ? '🌟' : '🏹'
+                    }</span>`
+                  : ''
+              }
+            `;
             btn.addEventListener('click', () => handleCellClick(r, c));
             gridEl.appendChild(btn);
           }
@@ -1137,6 +1268,10 @@
         movesEl.textContent = String(movesLeft);
         scoreEl.textContent = String(score);
         capEl.textContent = `${state.dailyEarnedByGame[day.id] || 0}/${DAILY_GAME_CAP} ✨`;
+        shuffleBtn.textContent = `🔀 Перемешать (${shufflesLeft})`;
+        shuffleBtn.disabled = shufflesLeft <= 0 || movesLeft <= 0;
+        if (shuffleBtn.disabled) shuffleBtn.classList.add('opacity-50', 'cursor-not-allowed');
+        else shuffleBtn.classList.remove('opacity-50', 'cursor-not-allowed');
       }
 
       function handleCellClick(r, c) {
@@ -1158,8 +1293,8 @@
         selected = null;
 
         [board[r1][c1], board[r][c]] = [board[r][c], board[r1][c1]];
-        const cleared = resolveCascades();
-        if (cleared === 0) {
+        const { totalCleared, createdBooster } = resolveCascades();
+        if (totalCleared === 0) {
           [board[r1][c1], board[r][c]] = [board[r][c], board[r1][c1]];
           msgEl.textContent = 'Нет совпадения! Попробуй соседнюю пару 😉';
           draw();
@@ -1167,10 +1302,17 @@
         }
 
         movesLeft -= 1;
-        score += cleared * 10;
-        const starsToGive = Math.max(2, Math.floor(cleared * 1.5));
+        score += totalCleared * 10;
+        const starsToGive = Math.max(2, Math.floor(totalCleared * 1.5));
         const actual = awardGameCurrency(day.id, starsToGive, DAILY_GAME_CAP);
-        msgEl.textContent = actual > 0 ? `Комбо ×${cleared}! +${actual} ✨` : `Комбо ×${cleared}!`;
+
+        if (createdBooster === 'rainbow') {
+          msgEl.textContent = `5 в ряд! Создано 🌟 Золотое сердце! ${actual > 0 ? `(+${actual} ✨)` : ''}`;
+        } else if (createdBooster === 'arrow') {
+          msgEl.textContent = `4 в ряд! Создана 🏹 Стрела Купидона! ${actual > 0 ? `(+${actual} ✨)` : ''}`;
+        } else {
+          msgEl.textContent = actual > 0 ? `Комбо ×${totalCleared}! +${actual} ✨` : `Комбо ×${totalCleared}!`;
+        }
 
         if (movesLeft <= 0) {
           msgEl.textContent = `Раунд завершён! Итоговый счёт: ${score}`;
@@ -1179,12 +1321,28 @@
         draw();
       }
 
+      shuffleBtn.addEventListener('click', () => {
+        if (shufflesLeft <= 0 || movesLeft <= 0) return;
+        shufflesLeft -= 1;
+        selected = null;
+        const { totalCleared } = shuffleBoardCells();
+        if (totalCleared > 0) {
+          score += totalCleared * 10;
+          const actual = awardGameCurrency(day.id, Math.max(2, Math.floor(totalCleared * 1.5)), DAILY_GAME_CAP);
+          msgEl.textContent = `Поле перемешано! Бесплатный каскад ×${totalCleared}! ${actual > 0 ? `(+${actual} ✨)` : ''}`;
+        } else {
+          msgEl.textContent = 'Поле перемешано! Ищи новые комбинации 🔀';
+        }
+        draw();
+      });
+
       resetBtn.addEventListener('click', () => {
         movesLeft = 18;
         score = 0;
+        shufflesLeft = 1;
         selected = null;
         resetBtn.classList.add('hidden');
-        msgEl.textContent = 'Новый раунд начался! Собирай 3 в ряд 💖';
+        msgEl.textContent = '4 в ряд → 🏹 Стрела • 5 в ряд → 🌟 Золотое сердце';
         initBoard();
         draw();
       });
