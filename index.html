@@ -175,9 +175,14 @@
       <div class="bg-white/95 backdrop-blur-md border border-cupid-blush rounded-2xl p-3 shadow-sm">
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2.5 min-w-0">
-            <div class="w-10 h-10 rounded-xl bg-cupid-blushSoft border border-cupid-blush flex items-center justify-center text-xl shrink-0">
+            <button
+              id="demoUnlockBtn"
+              type="button"
+              aria-label="Купидон"
+              class="w-10 h-10 rounded-xl bg-cupid-blushSoft border border-cupid-blush flex items-center justify-center text-xl shrink-0 cursor-default focus:outline-none"
+            >
               💘
-            </div>
+            </button>
             <div class="min-w-0">
               <div class="text-[10px] font-extrabold uppercase tracking-wider text-cupid-burgundy/70">
                 Служба доставки «Купидон»
@@ -188,7 +193,7 @@
             </div>
           </div>
 
-          <!-- Баланс очков (Купидонок) -->
+          <!-- Баланс очков (Купидонок) и милое пожелание -->
           <div class="flex items-center gap-2 shrink-0">
             <div class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-cupid-goldLight to-amber-50 border border-cupid-gold/60 text-right">
               <div class="text-[9px] font-extrabold uppercase text-amber-900/75 leading-none">Баланс</div>
@@ -197,14 +202,9 @@
               </div>
             </div>
 
-            <button
-              id="demoUnlockBtn"
-              type="button"
-              title="Открыть все дни для проверки"
-              class="px-2 py-1.5 rounded-xl bg-cupid-blushSoft border border-cupid-blush text-[10px] font-extrabold text-cupid-burgundy cursor-pointer active:scale-95"
-            >
-              🔓 Все дни
-            </button>
+            <div class="hidden xs:flex sm:flex px-2.5 py-1.5 rounded-xl bg-cupid-blushSoft/80 border border-cupid-blush text-[10px] font-extrabold text-cupid-burgundy items-center select-none">
+              Ты лучшая 💖
+            </div>
           </div>
         </div>
 
@@ -1187,7 +1187,7 @@
         if (!e.changedTouches.length) return;
         const dx = e.changedTouches[0].clientX - touchStartX;
         const dy = e.changedTouches[0].clientY - touchStartY;
-        if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < 22) return;
         if (Math.abs(dx) > Math.abs(dy)) {
           move(dx > 0 ? 'right' : 'left');
         } else {
@@ -1196,11 +1196,10 @@
       }, { passive: true });
 
       const onKey = (e) => {
-        const map = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
-        if (map[e.key]) {
-          e.preventDefault();
-          move(map[e.key]);
-        }
+        if (e.key === 'ArrowUp') { e.preventDefault(); move('up'); }
+        else if (e.key === 'ArrowDown') { e.preventDefault(); move('down'); }
+        else if (e.key === 'ArrowLeft') { e.preventDefault(); move('left'); }
+        else if (e.key === 'ArrowRight') { e.preventDefault(); move('right'); }
       };
       window.addEventListener('keydown', onKey);
       state.activeCleanup = () => window.removeEventListener('keydown', onKey);
@@ -1208,7 +1207,7 @@
       drawBoard();
     }
 
-    // ==================== 3. ИГРА ДНЯ 2: ТРИ В РЯД (6×6 + СПЕЦ-КРИСТАЛЛЫ + ПЕРЕМЕШИВАНИЕ) ====================
+    // ==================== 3. ИГРА ДНЯ 2: ТРИ В РЯД (6×6 + СПЕЦ-КРИСТАЛЛЫ + ДОП. ХОДЫ) ====================
     function renderMatch3Challenge(container, day) {
       const SYMBOLS = ['💖', '🍬', '🌷', '🧸', '🎀', '✨'];
       const SIZE = 6;
@@ -1222,20 +1221,24 @@
       let board = [];
       let fxLog = []; // визуальные эффекты лучей, вспышек и всплывающих цифр
 
-      function randomCell(isNew = false) {
+      function randomCell(isNew = false, allowExtraMove = false) {
+        const extraMove = allowExtraMove && Math.random() < 0.085;
         return {
           sym: SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)],
           special: null,
+          extraMove,
           isNew,
         };
       }
 
       function initBoard() {
-        board = Array.from({ length: SIZE }, () => Array.from({ length: SIZE }, () => randomCell(true)));
+        board = Array.from({ length: SIZE }, (_, r) =>
+          Array.from({ length: SIZE }, (_, c) => randomCell(true, (r === 1 && c === 1) || (r === 4 && c === 4)))
+        );
         while (analyzeMatches().cells.size > 0) {
           for (const key of analyzeMatches().cells) {
             const [r, c] = key.split(',').map(Number);
-            board[r][c] = randomCell(true);
+            board[r][c] = randomCell(true, false);
           }
         }
       }
@@ -1325,6 +1328,7 @@
 
       function clearAndCollapse(initialMatchedSet, spawns = []) {
         let totalCleared = 0;
+        let bonusMovesFromTiles = 0;
         let createdBooster = null;
         let currentSet = initialMatchedSet;
         let currentSpawns = spawns;
@@ -1335,11 +1339,14 @@
 
           for (const key of currentSet) {
             const [r, c] = key.split(',').map(Number);
+            if (board[r][c]?.extraMove) {
+              bonusMovesFromTiles += 2;
+            }
             board[r][c] = null;
           }
 
           for (const sp of currentSpawns) {
-            board[sp.r][sp.c] = { sym: sp.sym, special: sp.special, isNew: true };
+            board[sp.r][sp.c] = { sym: sp.sym, special: sp.special, extraMove: false, isNew: true };
             createdBooster = sp.special;
           }
 
@@ -1351,7 +1358,7 @@
                 col.push(board[r][c]);
               }
             }
-            while (col.length < SIZE) col.push(randomCell(true));
+            while (col.length < SIZE) col.push(randomCell(true, true));
             for (let r = SIZE - 1, idx = 0; r >= 0; r--, idx++) {
               board[r][c] = col[idx];
             }
@@ -1362,7 +1369,7 @@
           currentSpawns = next.spawns;
         }
 
-        return { totalCleared, createdBooster };
+        return { totalCleared, createdBooster, bonusMovesFromTiles };
       }
 
       function shuffleBoardCells() {
@@ -1395,7 +1402,7 @@
         <!-- Шкала Лихорадки любви ×2 -->
         <div class="mb-2 px-1">
           <div class="flex items-center justify-between text-[10px] font-extrabold mb-0.5">
-            <span id="m3FeverLabel" class="text-cupid-burgundy">🔥 Лихорадка любви (×2 награда)</span>
+            <span id="m3FeverLabel" class="text-cupid-burgundy">🔥 Лихорадка любви (×2 + 2 хода)</span>
             <span id="m3FeverPct" class="text-cupid-gold">0%</span>
           </div>
           <div class="w-full h-2 rounded-full bg-cupid-blushSoft border border-cupid-blush overflow-hidden">
@@ -1407,7 +1414,7 @@
           <div id="m3FxLayer" class="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl"></div>
         </div>
         <div id="m3Msg" class="text-center text-xs font-bold text-cupid-burgundy mt-2 min-h-[18px]">
-          Тапни по 🏹 или 🌟 чтобы взорвать сразу!
+          Собирай кристаллы с ⏳ (+2 хода) и взрывай 🏹 / 🌟!
         </div>
         <div class="flex items-center gap-2 mt-2">
           <button id="m3ShuffleBtn" type="button" class="btn-soft flex-1 py-2.5 px-3 rounded-xl text-xs font-extrabold cursor-pointer">
@@ -1463,7 +1470,7 @@
         }
       }
 
-      function rewardTurn(totalCleared, createdBooster, r, c, viaDirectBooster = false) {
+      function rewardTurn(totalCleared, createdBooster, bonusMovesFromTiles, r, c, viaDirectBooster = false) {
         const isFever = feverMovesLeft > 0;
         const mult = isFever ? 2 : 1;
         const gainedPts = totalCleared * 10 * mult;
@@ -1472,6 +1479,9 @@
         const baseStars = Math.max(1, Math.floor(totalCleared * 0.65));
         const actualStars = awardGameCurrency(day.id, baseStars * mult, DAILY_GAME_CAP);
 
+        let extraMovesEarned = bonusMovesFromTiles;
+        let justActivatedFever = false;
+
         if (isFever) {
           feverMovesLeft -= 1;
           if (feverMovesLeft === 0) feverCharge = 0;
@@ -1479,14 +1489,28 @@
           feverCharge = Math.min(100, feverCharge + totalCleared * 4);
           if (feverCharge >= 100) {
             feverMovesLeft = 3;
+            justActivatedFever = true;
+            extraMovesEarned += 2;
           }
         }
 
-        const popLabel = actualStars > 0 ? `+${gainedPts} • +${actualStars} ✨` : `+${gainedPts}`;
-        playFxAnimations(popLabel, r, c);
+        if (totalCleared >= 6 && !justActivatedFever) {
+          extraMovesEarned += 1;
+        }
 
-        if (feverMovesLeft === 3 && !isFever) {
-          msgEl.textContent = `🔥 ЛИХОРАДКА ЛЮБВИ ×2 на 3 хода! ${actualStars > 0 ? `(+${actualStars} ✨)` : ''}`;
+        if (extraMovesEarned > 0) {
+          movesLeft += extraMovesEarned;
+        }
+
+        const parts = [`+${gainedPts}`];
+        if (actualStars > 0) parts.push(`+${actualStars} ✨`);
+        if (extraMovesEarned > 0) parts.push(`+${extraMovesEarned} ход.`);
+        playFxAnimations(parts.join(' • '), r, c);
+
+        if (justActivatedFever) {
+          msgEl.textContent = `🔥 ЛИХОРАДКА ×2 + ${extraMovesEarned} доп. хода! ${actualStars > 0 ? `(+${actualStars} ✨)` : ''}`;
+        } else if (extraMovesEarned > 0) {
+          msgEl.textContent = `⏳ Бонус: +${extraMovesEarned} доп. ход.! ${actualStars > 0 ? `(+${actualStars} ✨)` : ''}`;
         } else if (createdBooster === 'rainbow') {
           msgEl.textContent = `5 в ряд! 🌟 Золотое сердце! (тапни его для взрыва!)`;
         } else if (createdBooster === 'arrow') {
@@ -1521,6 +1545,8 @@
                 ? 'm3-special-glow bg-gradient-to-br from-amber-100 to-cupid-goldLight border-cupid-gold shadow-sm'
                 : cell.special === 'arrow'
                 ? 'm3-special-glow bg-cupid-blush border-cupid-rose shadow-sm'
+                : cell.extraMove
+                ? 'bg-emerald-50/90 border-emerald-300 shadow-xs'
                 : 'bg-white border-cupid-blush active:scale-95'
             }`;
             btn.innerHTML = `
@@ -1530,6 +1556,8 @@
                   ? `<span class="absolute -top-1 -right-1 text-[11px] leading-none bg-white rounded-full px-0.5 shadow-sm border border-cupid-blush">${
                       cell.special === 'rainbow' ? '🌟' : '🏹'
                     }</span>`
+                  : cell.extraMove
+                  ? `<span class="absolute -bottom-1 -right-1 text-[9px] font-black leading-none bg-emerald-600 text-white rounded-full px-1 py-0.5 shadow-sm">+2</span>`
                   : ''
               }
             `;
@@ -1547,7 +1575,7 @@
           feverPct.textContent = '×2';
           feverBar.style.width = '100%';
         } else {
-          feverLabel.textContent = '🔥 Лихорадка любви (×2 награда)';
+          feverLabel.textContent = '🔥 Лихорадка любви (×2 + 2 хода)';
           feverPct.textContent = `${feverCharge}%`;
           feverBar.style.width = `${feverCharge}%`;
         }
@@ -1568,9 +1596,9 @@
           selected = null;
           fxLog = [];
           const seedSet = new Set([`${r},${c}`]);
-          const { totalCleared, createdBooster } = clearAndCollapse(seedSet, []);
+          const { totalCleared, createdBooster, bonusMovesFromTiles } = clearAndCollapse(seedSet, []);
           movesLeft -= 1;
-          rewardTurn(totalCleared, createdBooster, r, c, true);
+          rewardTurn(totalCleared, createdBooster, bonusMovesFromTiles, r, c, true);
 
           if (movesLeft <= 0) {
             msgEl.textContent = `Раунд завершён! Итоговый счёт: ${score}`;
@@ -1605,7 +1633,7 @@
         if (board[r][c].special) initialMatches.cells.add(`${r},${c}`);
         if (board[r1][c1].special) initialMatches.cells.add(`${r1},${c1}`);
 
-        const { totalCleared, createdBooster } = clearAndCollapse(initialMatches.cells, initialMatches.spawns);
+        const { totalCleared, createdBooster, bonusMovesFromTiles } = clearAndCollapse(initialMatches.cells, initialMatches.spawns);
         if (totalCleared === 0) {
           [board[r1][c1], board[r][c]] = [board[r][c], board[r1][c1]];
           gridEl.classList.remove('m3-shake');
@@ -1617,7 +1645,7 @@
         }
 
         movesLeft -= 1;
-        rewardTurn(totalCleared, createdBooster, r, c, false);
+        rewardTurn(totalCleared, createdBooster, bonusMovesFromTiles, r, c, false);
 
         if (movesLeft <= 0) {
           msgEl.textContent = `Раунд завершён! Итоговый счёт: ${score}`;
@@ -1631,9 +1659,9 @@
         shufflesLeft -= 1;
         selected = null;
         fxLog = [];
-        const { totalCleared } = shuffleBoardCells();
+        const { totalCleared, bonusMovesFromTiles } = shuffleBoardCells();
         if (totalCleared > 0) {
-          rewardTurn(totalCleared, null, 2, 2, false);
+          rewardTurn(totalCleared, null, bonusMovesFromTiles, 2, 2, false);
           msgEl.textContent = `Поле перемешано! Бесплатный каскад ×${totalCleared}!`;
         } else {
           msgEl.textContent = 'Поле перемешано! Ищи новые комбинации 🔀';
@@ -1651,7 +1679,7 @@
         fxLog = [];
         fxLayer.innerHTML = '';
         resetBtn.classList.add('hidden');
-        msgEl.textContent = 'Тапни по 🏹 или 🌟 чтобы взорвать сразу!';
+        msgEl.textContent = 'Собирай кристаллы с +2 и взрывай 🏹 / 🌟!';
         initBoard();
         draw();
       });
@@ -2090,11 +2118,16 @@
         btn.addEventListener('click', () => switchTab(btn.dataset.tab));
       });
 
+      let secretUnlockTaps = 0;
       document.getElementById('demoUnlockBtn').addEventListener('click', () => {
-        state.unlockedDay = 4;
-        saveState();
-        updateHeaderUI();
-        renderDays();
+        secretUnlockTaps += 1;
+        if (secretUnlockTaps >= 5) {
+          secretUnlockTaps = 0;
+          state.unlockedDay = 4;
+          saveState();
+          updateHeaderUI();
+          renderDays();
+        }
       });
 
       const promoInput = document.getElementById('promoInput');
@@ -2163,12 +2196,3 @@
             : '💌 Сначала выбери хотя бы один подарок на витрине ✨';
       });
     }
-
-    window.addEventListener('load', () => {
-      updateHeaderUI();
-      renderDays();
-      bindEvents();
-    });
-  </script>
-</body>
-</html>
