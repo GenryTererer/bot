@@ -175,14 +175,9 @@
       <div class="bg-white/95 backdrop-blur-md border border-cupid-blush rounded-2xl p-3 shadow-sm">
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2.5 min-w-0">
-            <button
-              id="demoUnlockBtn"
-              type="button"
-              aria-label="Купидон"
-              class="w-10 h-10 rounded-xl bg-cupid-blushSoft border border-cupid-blush flex items-center justify-center text-xl shrink-0 cursor-default focus:outline-none"
-            >
+            <div class="w-10 h-10 rounded-xl bg-cupid-blushSoft border border-cupid-blush flex items-center justify-center text-xl shrink-0">
               💘
-            </button>
+            </div>
             <div class="min-w-0">
               <div class="text-[10px] font-extrabold uppercase tracking-wider text-cupid-burgundy/70">
                 Служба доставки «Купидон»
@@ -193,7 +188,7 @@
             </div>
           </div>
 
-          <!-- Баланс очков (Купидонок) и милое пожелание -->
+          <!-- Баланс очков (Купидонок) -->
           <div class="flex items-center gap-2 shrink-0">
             <div class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-cupid-goldLight to-amber-50 border border-cupid-gold/60 text-right">
               <div class="text-[9px] font-extrabold uppercase text-amber-900/75 leading-none">Баланс</div>
@@ -202,9 +197,14 @@
               </div>
             </div>
 
-            <div class="hidden xs:flex sm:flex px-2.5 py-1.5 rounded-xl bg-cupid-blushSoft/80 border border-cupid-blush text-[10px] font-extrabold text-cupid-burgundy items-center select-none">
-              Ты лучшая 💖
-            </div>
+            <button
+              id="demoUnlockBtn"
+              type="button"
+              title="Открыть все дни для проверки"
+              class="px-2 py-1.5 rounded-xl bg-cupid-blushSoft border border-cupid-blush text-[10px] font-extrabold text-cupid-burgundy cursor-pointer active:scale-95"
+            >
+              🔓 Все дни
+            </button>
           </div>
         </div>
 
@@ -2090,16 +2090,11 @@
         btn.addEventListener('click', () => switchTab(btn.dataset.tab));
       });
 
-      let secretUnlockTaps = 0;
       document.getElementById('demoUnlockBtn').addEventListener('click', () => {
-        secretUnlockTaps += 1;
-        if (secretUnlockTaps >= 5) {
-          secretUnlockTaps = 0;
-          state.unlockedDay = 4;
-          saveState();
-          updateHeaderUI();
-          renderDays();
-        }
+        state.unlockedDay = 4;
+        saveState();
+        updateHeaderUI();
+        renderDays();
       });
 
       const promoInput = document.getElementById('promoInput');
