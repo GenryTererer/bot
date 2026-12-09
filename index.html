@@ -417,6 +417,8 @@
       'ЛЮБИМАЯ': 50,
       'СЮРПРИЗ': 25,
     };
+    const UNLOCKED_DAY_LIMIT = 3; // Открыты Дни 1–3; День 4 закрыт до завтра
+    const CLOUD_STORAGE_KEY = 'cupid_quest_cloud_v1';
 
     const QUEST_DAYS = [
       {
@@ -542,34 +544,85 @@
       dailyEarned: {},
       bestMerge: 0,
       selectedGifts: [],
-      unlockedDays: 4,
+      unlockedDays: UNLOCKED_DAY_LIMIT,
     };
 
     let state = loadState();
     let activeChallenge = null;
 
+    function normalizeState(rawObj) {
+      if (!rawObj || typeof rawObj !== 'object') return { ...DEFAULT_STATE };
+      return {
+        ...DEFAULT_STATE,
+        ...rawObj,
+        completedOneTime: Array.isArray(rawObj.completedOneTime) ? rawObj.completedOneTime : [],
+        claimedCheckins: Array.isArray(rawObj.claimedCheckins) ? rawObj.claimedCheckins : [],
+        redeemedPromos: Array.isArray(rawObj.redeemedPromos) ? rawObj.redeemedPromos : [],
+        dailyEarned: rawObj.dailyEarned && typeof rawObj.dailyEarned === 'object' ? rawObj.dailyEarned : {},
+        selectedGifts: Array.isArray(rawObj.selectedGifts) ? rawObj.selectedGifts : [],
+        unlockedDays: UNLOCKED_DAY_LIMIT,
+      };
+    }
+
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return { ...DEFAULT_STATE };
-        const parsed = JSON.parse(raw);
-        return {
-          ...DEFAULT_STATE,
-          ...parsed,
-          completedOneTime: Array.isArray(parsed.completedOneTime) ? parsed.completedOneTime : [],
-          claimedCheckins: Array.isArray(parsed.claimedCheckins) ? parsed.claimedCheckins : [],
-          redeemedPromos: Array.isArray(parsed.redeemedPromos) ? parsed.redeemedPromos : [],
-          dailyEarned: parsed.dailyEarned && typeof parsed.dailyEarned === 'object' ? parsed.dailyEarned : {},
-          selectedGifts: Array.isArray(parsed.selectedGifts) ? parsed.selectedGifts : [],
-        };
+        return normalizeState(JSON.parse(raw));
       } catch (e) {
         return { ...DEFAULT_STATE };
       }
     }
 
-    function saveState() {
+    function isCloudStorageSupported() {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        return Boolean(
+          tg &&
+          tg.CloudStorage &&
+          typeof tg.isVersionAtLeast === 'function' &&
+          tg.isVersionAtLeast('6.9')
+        );
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function saveState() {
+      const serialized = JSON.stringify(state);
+      try {
+        localStorage.setItem(STORAGE_KEY, serialized);
+      } catch (e) {}
+      try {
+        if (isCloudStorageSupported() && typeof tg.CloudStorage.setItem === 'function') {
+          tg.CloudStorage.setItem(CLOUD_STORAGE_KEY, serialized, () => {});
+        }
+      } catch (e) {}
+    }
+
+    function syncFromTelegramCloud() {
+      try {
+        if (!isCloudStorageSupported() || typeof tg.CloudStorage.getItem !== 'function') return;
+        tg.CloudStorage.getItem(CLOUD_STORAGE_KEY, (err, cloudVal) => {
+          if (err || !cloudVal) return;
+          try {
+            const cloudParsed = normalizeState(JSON.parse(cloudVal));
+            const localEmpty =
+              state.balance === 0 &&
+              state.selectedGifts.length === 0 &&
+              state.completedOneTime.length === 0 &&
+              state.claimedCheckins.length === 0;
+            const cloudHasProgress =
+              cloudParsed.balance > 0 ||
+              cloudParsed.selectedGifts.length > 0 ||
+              cloudParsed.completedOneTime.length > 0 ||
+              cloudParsed.claimedCheckins.length > 0;
+            if (localEmpty && cloudHasProgress) {
+              state = cloudParsed;
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+              renderAll();
+            }
+          } catch (e) {}
+        });
       } catch (e) {}
     }
 
@@ -618,21 +671,26 @@
       grid.innerHTML = '';
 
       for (let d = 1; d <= 4; d++) {
+        const isLockedDay = d > UNLOCKED_DAY_LIMIT;
         const claimed = state.claimedCheckins.includes(d);
         const reward = d === 1 ? DAILY_LOGIN_REWARD : DAILY_NEXT_DAYS_REWARD;
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.disabled = claimed;
-        btn.className = claimed
+        btn.disabled = claimed || isLockedDay;
+        btn.className = isLockedDay
+          ? 'p-2 rounded-xl bg-slate-100 border border-slate-200 text-center opacity-60 cursor-not-allowed'
+          : claimed
           ? 'p-2 rounded-xl bg-emerald-50 border border-emerald-200 text-center opacity-85'
           : 'p-2 rounded-xl bg-cupid-blushSoft/80 hover:bg-cupid-blush border border-cupid-blush text-center cursor-pointer transition active:scale-95';
 
         btn.innerHTML = `
-          <div class="text-[10px] font-extrabold text-cupid-burgundy">День ${d}</div>
-          <div class="text-xs font-black text-cupid-dark mt-0.5">${claimed ? '✅ Взято' : `+${reward} ✨`}</div>
+          <div class="text-[10px] font-extrabold ${isLockedDay ? 'text-slate-500' : 'text-cupid-burgundy'}">День ${d}</div>
+          <div class="text-xs font-black ${isLockedDay ? 'text-slate-500' : 'text-cupid-dark'} mt-0.5">${
+            isLockedDay ? '🔒 Скоро' : claimed ? '✅ Взято' : `+${reward} ✨`
+          }</div>
         `;
 
-        if (!claimed) {
+        if (!claimed && !isLockedDay) {
           btn.addEventListener('click', () => {
             state.claimedCheckins.push(d);
             state.balance += reward;
@@ -651,14 +709,17 @@
       container.innerHTML = '';
 
       QUEST_DAYS.forEach((item) => {
+        const isDayLocked = item.day > UNLOCKED_DAY_LIMIT;
         const isOneTimeDone = item.oneTimeOnly && state.completedOneTime.includes(item.id);
         const cap = item.type === 'merge2048' ? DAILY_MERGE_CAP : DAILY_GAME_CAP;
         const earnedToday = item.oneTimeOnly ? 0 : getDailyEarnedFor(item.id);
 
         const card = document.createElement('div');
-        card.className = 'day-card bg-white border border-cupid-blush rounded-2xl p-3.5 shadow-sm';
+        card.className = `day-card bg-white border border-cupid-blush rounded-2xl p-3.5 shadow-sm ${isDayLocked ? 'opacity-70' : ''}`;
 
-        const statusBadge = item.oneTimeOnly
+        const statusBadge = isDayLocked
+          ? '<span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-extrabold">Откроется завтра 🔒</span>'
+          : item.oneTimeOnly
           ? isOneTimeDone
             ? '<span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-extrabold">Выполнено ✅</span>'
             : `<span class="px-2.5 py-0.5 rounded-full bg-cupid-goldLight text-amber-900 border border-cupid-gold/40 text-[11px] font-extrabold">+${item.reward} ✨</span>`
@@ -673,15 +734,29 @@
           <p class="text-xs text-cupid-burgundy/85 leading-relaxed mb-3">${item.sub}</p>
           <button
             type="button"
-            ${isOneTimeDone ? 'disabled' : ''}
-            class="${isOneTimeDone ? 'btn-soft opacity-60' : 'btn-primary'} w-full py-2.5 px-4 rounded-xl text-xs font-extrabold cursor-pointer"
+            ${isOneTimeDone || isDayLocked ? 'disabled' : ''}
+            class="${
+              isDayLocked
+                ? 'w-full py-2.5 px-4 rounded-xl bg-slate-100 text-slate-500 text-xs font-extrabold cursor-not-allowed'
+                : isOneTimeDone
+                ? 'btn-soft opacity-60 w-full py-2.5 px-4 rounded-xl text-xs font-extrabold'
+                : 'btn-primary w-full py-2.5 px-4 rounded-xl text-xs font-extrabold cursor-pointer'
+            }"
           >
-            ${isOneTimeDone ? 'Награда уже получена 💖' : item.oneTimeOnly ? 'Пройти задание ✨' : 'Играть и собирать ✨'}
+            ${
+              isDayLocked
+                ? 'День 4 откроется завтра 🔒'
+                : isOneTimeDone
+                ? 'Награда уже получена 💖'
+                : item.oneTimeOnly
+                ? 'Пройти задание ✨'
+                : 'Играть и собирать ✨'
+            }
           </button>
         `;
 
         const actionBtn = card.querySelector('button');
-        if (actionBtn && !isOneTimeDone) {
+        if (actionBtn && !isOneTimeDone && !isDayLocked) {
           actionBtn.addEventListener('click', () => openChallenge(item));
         }
         container.appendChild(card);
@@ -1499,9 +1574,43 @@
       promoBtn.addEventListener('click', () => {
         const code = (promoInput.value || '').trim().toUpperCase();
         if (!code) {
-          promoFeedback.textContent = 'Введи секретное слово от Купидона ✨';
+          promoFeedback.textContent = 'Сначала введи секретное слово ✨';
           return;
         }
+
+        // Специальный код полного восстановления прогресса (395 ✨ + Конструктор + Сладкий подарок + закрытые игры/опросы на сегодня)
+        if (code === 'ВОССТАНОВИТЬ') {
+          if (state.redeemedPromos.includes('ВОССТАНОВИТЬ')) {
+            promoFeedback.textContent = 'Твой прогресс уже восстановлен! ✅';
+            return;
+          }
+          const today = getTodayKey();
+          state.balance = 395;
+          state.selectedGifts = [
+            { id: 'lego_animals', title: 'Конструктор «Зверьки»', emoji: '🧸', price: 360 },
+            { id: 'sweet_gift', title: 'Сладкий подарок', emoji: '🍬', price: 180 },
+          ];
+          state.completedOneTime = ['intro_quiz', 'parcel_personality_test', 'day3_intuition_quiz'];
+          state.claimedCheckins = [1, 2, 3];
+          state.dailyEarned = {
+            ...state.dailyEarned,
+            [`${today}_merge_2048`]: DAILY_MERGE_CAP,
+            [`${today}_match3_hearts`]: DAILY_GAME_CAP,
+            [`${today}_memory_pairs`]: DAILY_GAME_CAP,
+          };
+          state.redeemedPromos = ['ЛЮБИМАЯ', 'СЮРПРИЗ', 'ВОССТАНОВИТЬ'];
+          saveState();
+          renderAll();
+          promoInput.value = '';
+          promoFeedback.textContent = 'Прогресс восстановлен: 395 ✨, 2 подарка и все задания Дней 1–3! 💖';
+          showGiftPopup(
+            '💖',
+            'Прогресс полностью восстановлен!',
+            'Купидон вернул твои 395 ✨, «Конструктор „Зверьки“» и «Сладкий подарок», а также отметил выполненными все опросы и игры за сегодня!'
+          );
+          return;
+        }
+
         if (!(code in SECRET_PROMOS)) {
           promoFeedback.textContent = 'Такого промокода пока нет — проверь буквы 😉';
           return;
@@ -1552,6 +1661,7 @@
     window.addEventListener('load', () => {
       initPromoAndNavigation();
       renderAll();
+      syncFromTelegramCloud();
     });
   </script>
 </body>
