@@ -1598,7 +1598,8 @@
             [`${today}_match3_hearts`]: DAILY_GAME_CAP,
             [`${today}_memory_pairs`]: DAILY_GAME_CAP,
           };
-          state.redeemedPromos = ['ЛЮБИМАЯ', 'СЮРПРИЗ', 'ВОССТАНОВИТЬ'];
+          // Оставляем промокод «СЮРПРИЗ» доступным, чтобы она могла активировать его сама
+          state.redeemedPromos = ['ЛЮБИМАЯ', 'ВОССТАНОВИТЬ'];
           saveState();
           renderAll();
           promoInput.value = '';
