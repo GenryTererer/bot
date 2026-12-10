@@ -365,6 +365,7 @@
     const DAILY_NEXT_DAYS_REWARD = 20;
     const DAILY_MERGE_CAP = 120;
     const DAILY_GAME_CAP = 100;
+    const DAILY_DAY4_GAME_CAP = 50;
     const SECRET_PROMOS = {
       'ЛЮБИМАЯ': 50,
       'СЮРПРИЗ': 25,
@@ -448,8 +449,8 @@
         id: 'love_alchemy',
         badge: 'День 4 • Финал • Игра 1/2',
         title: 'Алхимия любви: Секретные рецепты',
-        sub: 'Смешивай стихии нежности, цветов и сладостей, открывай 16 рецептов и собирай до 100 ✨ в день!',
-        reward: 100,
+        sub: 'Смешивай стихии, открывай 16 рецептов и собирай звёздочки (до 50 ✨ в день).',
+        reward: DAILY_DAY4_GAME_CAP,
         oneTimeOnly: false,
         type: 'love_alchemy',
       },
@@ -458,8 +459,8 @@
         id: 'cupid_dash',
         badge: 'День 4 • Финал • Игра 2/2',
         title: 'Купидон Дэш (Geometry Dash)',
-        sub: 'Прыгай через колючки в комфортном темпе и собирай кристаллы на трассе (до 100 ✨ в день)!',
-        reward: 100,
+        sub: 'Прыгай через колючки и воздушные барьеры, собирай кристаллы (до 50 ✨ в день).',
+        reward: DAILY_DAY4_GAME_CAP,
         oneTimeOnly: false,
         type: 'cupid_dash',
       },
@@ -520,8 +521,8 @@
         correct: 0,
       },
       {
-        q: '3. Что помогает проходить «Купидон Дэш» на 100%?',
-        opts: ['Точный прыжок и чувство ритма 🚀', 'Закрытые глаза', 'Остановка посередине'],
+        q: '3. Что помогает проходить «Купидон Дэш» с барьерами?',
+        opts: ['Точный двойной прыжок и чувство ритма 🚀', 'Закрытые глаза', 'Остановка посередине'],
         correct: 0,
       },
       {
@@ -663,6 +664,7 @@
 
     function getGameCap(item) {
       if (typeof item.reward === 'number' && !item.oneTimeOnly) return item.reward;
+      if (item.id === 'love_alchemy' || item.id === 'cupid_dash') return DAILY_DAY4_GAME_CAP;
       return item.type === 'merge2048' ? DAILY_MERGE_CAP : DAILY_GAME_CAP;
     }
 
@@ -1152,7 +1154,7 @@
       drawQuestion();
     }
 
-    // ==================== ИГРА 4-ГО ДНЯ №1: «АЛХИМИЯ ЛЮБВИ» (18 ЭЛЕМЕНТОВ, 16 РЕЦЕПТОВ) ====================
+    // ==================== ИГРА 4-ГО ДНЯ №1: «АЛХИМИЯ ЛЮБВИ» (ЛИМИТ 50 ✨ В ДЕНЬ) ====================
     function renderLoveAlchemyGame(container, item) {
       const cap = getGameCap(item);
       const ELEMENTS = {
@@ -1315,10 +1317,14 @@
                 if (isNew) {
                   state.alchemyDiscovered.push(match.res);
                   const added = addDailyGameStars(item.id, cap, match.stars);
-                  statusMsg = `🎉 Новый элемент: ${resEl.emoji} ${resEl.name}! (+${added} ✨)`;
+                  statusMsg = added > 0
+                    ? `🎉 Новый элемент: ${resEl.emoji} ${resEl.name}! (+${added} ✨)`
+                    : `🎉 Новый элемент: ${resEl.emoji} ${resEl.name}! (Дневной лимит ${cap} ✨ достигнут)`;
                 } else {
                   const repeatAdded = addDailyGameStars(item.id, cap, 2);
-                  statusMsg = `✨ Снова получился ${resEl.emoji} ${resEl.name}! (+${repeatAdded} ✨)`;
+                  statusMsg = repeatAdded > 0
+                    ? `✨ Снова получился ${resEl.emoji} ${resEl.name}! (+${repeatAdded} ✨)`
+                    : `✨ Снова получился ${resEl.emoji} ${resEl.name}! (Лимит ${cap} ✨ достигнут)`;
                 }
                 saveState();
               } else {
@@ -1338,7 +1344,7 @@
       renderAlchemy();
     }
 
-    // ==================== ИГРА 4-ГО ДНЯ №2: «КУПИДОН ДЭШ» (ПЛАВНЫЙ И КОМФОРТНЫЙ ТЕМП) ====================
+    // ==================== ИГРА 4-ГО ДНЯ №2: «КУПИДОН ДЭШ» (ЛИМИТ 50 ✨ В ДЕНЬ) ====================
     function renderCupidDashGame(container, item) {
       const cap = getGameCap(item);
       let animId = null;
@@ -1360,7 +1366,8 @@
         jumpsLeft: 2,
       };
 
-      let obstacles = [];
+      let spikes = [];
+      let barriers = [];
       let gems = [];
       let spawnCooldown = 0;
 
@@ -1379,9 +1386,10 @@
         player.vy = 0;
         player.rotation = 0;
         player.jumpsLeft = 2;
-        obstacles = [];
+        spikes = [];
+        barriers = [];
         gems = [];
-        spawnCooldown = 48;
+        spawnCooldown = 42;
         runStars = 0;
         distance = 0;
         isGameOver = false;
@@ -1397,8 +1405,7 @@
           startLoop();
         }
         if (player.jumpsLeft > 0) {
-          // Мягкий высокий прыжок с долгим зависанием в воздухе
-          player.vy = player.jumpsLeft === 2 ? -8.4 : -7.5;
+          player.vy = player.jumpsLeft === 2 ? -8.5 : -7.6;
           player.jumpsLeft -= 1;
         }
       }
@@ -1422,7 +1429,7 @@
               id="dashJumpBtn"
               class="btn-primary w-full py-3 px-4 rounded-2xl text-sm font-extrabold cursor-pointer"
             >
-              ⬆️ Прыжок (комфортный темп + двойной прыжок)
+              ⬆️ Прыжок (шипы 1–3x + барьеры в воздухе)
             </button>
           </div>
         `;
@@ -1444,13 +1451,66 @@
         drawFrame();
       }
 
-      function updatePhysics() {
-        // Умеренная стартовая скорость с очень плавным разгоном
-        const speed = Math.min(4.5, 2.55 + distance * 0.0008);
-        distance += speed * 0.2;
+      function spawnWave(speed) {
+        const patternRoll = Math.random();
 
-        // Плавная гравитация для удобного приземления
-        player.vy += 0.38;
+        if (distance > 25 && patternRoll < 0.34) {
+          const bW = 44;
+          const bH = 20;
+          const bY = GROUND_Y - 52;
+          barriers.push({
+            x: W + 24,
+            y: bY,
+            w: bW,
+            h: bH,
+          });
+          gems.push({
+            x: W + 24 + bW / 2,
+            y: bY - 16,
+            r: 9,
+            taken: false,
+          });
+          if (distance > 75 && Math.random() < 0.45) {
+            spikes.push({
+              x: W + 24 + bW + 78,
+              w: 18,
+              h: 20,
+            });
+          }
+          spawnCooldown = Math.max(82, Math.round(118 - speed * 5.5 + Math.random() * 20));
+          return;
+        }
+
+        let count = 1;
+        if (distance > 65 && patternRoll > 0.68) {
+          count = 3;
+        } else if (distance > 20 && patternRoll > 0.36) {
+          count = 2;
+        }
+        const singleW = 17;
+        const totalW = count * singleW;
+        const spH = count === 3 ? 21 : 22;
+
+        spikes.push({
+          x: W + 24,
+          w: totalW,
+          h: spH,
+        });
+        gems.push({
+          x: W + 24 + totalW / 2,
+          y: GROUND_Y - spH - 36,
+          r: 9,
+          taken: false,
+        });
+
+        spawnCooldown = Math.max(76, Math.round(114 - speed * 5 + Math.random() * 22));
+      }
+
+      function updatePhysics() {
+        const speed = Math.min(5.4, 2.65 + distance * 0.0016);
+        distance += speed * 0.22;
+
+        player.vy += 0.39;
         player.y += player.vy;
 
         if (player.y >= GROUND_Y - player.size) {
@@ -1459,35 +1519,26 @@
           player.jumpsLeft = 2;
           player.rotation = Math.round(player.rotation / (Math.PI / 2)) * (Math.PI / 2);
         } else {
-          player.rotation += 0.085;
+          player.rotation += 0.095;
         }
 
-        // Просторные интервалы между препятствиями, чтобы всегда успевать среагировать
         spawnCooldown -= 1;
         if (spawnCooldown <= 0) {
-          const doubleSpike = Math.random() < 0.22 && distance > 55;
-          obstacles.push({
-            x: W + 24,
-            w: doubleSpike ? 34 : 20,
-            h: 22,
-          });
-          gems.push({
-            x: W + 34,
-            y: doubleSpike ? GROUND_Y - 72 : GROUND_Y - 56,
-            r: 9,
-            taken: false,
-          });
-          spawnCooldown = Math.max(92, Math.round(128 - speed * 5 + Math.random() * 28));
+          spawnWave(speed);
         }
 
-        obstacles.forEach((ob) => {
+        spikes.forEach((ob) => {
           ob.x -= speed;
+        });
+        barriers.forEach((br) => {
+          br.x -= speed;
         });
         gems.forEach((gm) => {
           gm.x -= speed;
         });
 
-        obstacles = obstacles.filter((ob) => ob.x + ob.w > -20);
+        spikes = spikes.filter((ob) => ob.x + ob.w > -30);
+        barriers = barriers.filter((br) => br.x + br.w > -30);
         gems = gems.filter((gm) => gm.x + gm.r > -20 && !gm.taken);
 
         const pxCenter = player.x + player.size / 2;
@@ -1497,30 +1548,49 @@
           const dy = pyCenter - gm.y;
           if (!gm.taken && Math.hypot(dx, dy) < player.size * 0.68 + gm.r) {
             gm.taken = true;
-            const granted = addDailyGameStars(item.id, cap, 4);
+            const granted = addDailyGameStars(item.id, cap, 3);
             runStars += granted;
           }
         });
 
-        // Щадящий хитбокс столкновений
-        const hitPad = 6;
-        for (let i = 0; i < obstacles.length; i++) {
-          const ob = obstacles[i];
-          const pLeft = player.x + hitPad;
-          const pRight = player.x + player.size - hitPad;
-          const pBottom = player.y + player.size - 4;
-          const obLeft = ob.x + 5;
-          const obRight = ob.x + ob.w - 5;
+        const hitPad = 5;
+        const pLeft = player.x + hitPad;
+        const pRight = player.x + player.size - hitPad;
+        const pTop = player.y + hitPad;
+        const pBottom = player.y + player.size - 3;
+
+        for (let i = 0; i < spikes.length; i++) {
+          const ob = spikes[i];
+          const obLeft = ob.x + 4;
+          const obRight = ob.x + ob.w - 4;
           const obTop = GROUND_Y - ob.h + 7;
 
           if (pRight > obLeft && pLeft < obRight && pBottom > obTop) {
             isGameOver = true;
-            stopLoop();
-            const distBonus = Math.min(12, Math.floor(distance / 40) * 2);
-            if (distBonus > 0) {
-              runStars += addDailyGameStars(item.id, cap, distBonus);
-            }
             break;
+          }
+        }
+
+        if (!isGameOver) {
+          for (let j = 0; j < barriers.length; j++) {
+            const br = barriers[j];
+            const brLeft = br.x + 4;
+            const brRight = br.x + br.w - 4;
+            const brTop = br.y + 3;
+            const brBottom = br.y + br.h - 3;
+
+            if (pRight > brLeft && pLeft < brRight && pBottom > brTop && pTop < brBottom) {
+              isGameOver = true;
+              break;
+            }
+          }
+        }
+
+        if (isGameOver) {
+          stopLoop();
+          const distBonus = Math.min(10, Math.floor(distance / 35) * 2);
+          if (distBonus > 0) {
+            runStars += addDailyGameStars(item.id, cap, distBonus);
           }
         }
       }
@@ -1567,8 +1637,24 @@
           ctx.fillText('✨', gm.x, gm.y + 0.5);
         });
 
-        obstacles.forEach((ob) => {
-          const count = ob.w > 26 ? 2 : 1;
+        barriers.forEach((br) => {
+          ctx.fillStyle = '#B51746';
+          ctx.strokeStyle = '#FFD6E0';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.roundRect(br.x, br.y, br.w, br.h, 6);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#FFF9F5';
+          ctx.font = '900 10px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('⚡', br.x + br.w / 2, br.y + br.h / 2 + 0.5);
+        });
+
+        spikes.forEach((ob) => {
+          const count = Math.max(1, Math.round(ob.w / 17));
           const singleW = ob.w / count;
           for (let s = 0; s < count; s++) {
             const sx = ob.x + s * singleW;
@@ -1600,10 +1686,10 @@
         ctx.restore();
 
         if (!isRunning) {
-          ctx.fillStyle = 'rgba(29, 5, 13, 0.68)';
+          ctx.fillStyle = 'rgba(29, 5, 13, 0.72)';
           ctx.fillRect(0, 0, W, H);
           ctx.fillStyle = '#FFF9F5';
-          ctx.font = '900 16px Inter, sans-serif';
+          ctx.font = '900 15px Inter, sans-serif';
           ctx.textAlign = 'center';
           ctx.fillText(
             isGameOver ? `Столкновение! Собрано +${runStars} ✨` : 'Нажми «Прыжок» или тапни по трассе!',
@@ -1611,11 +1697,13 @@
             H / 2 - 10
           );
           ctx.fillStyle = '#FADBE3';
-          ctx.font = '700 12px Inter, sans-serif';
+          ctx.font = '700 11px Inter, sans-serif';
           ctx.fillText(
-            isGameOver ? 'Тапни, чтобы побежать заново 🚀' : 'Темп спокойный — перепрыгивай шипы и бери ✨',
+            isGameOver
+              ? 'Тапни, чтобы начать новый забег 🚀'
+              : `Лимит игры: ${cap} ✨ в день`,
             W / 2,
-            H / 2 + 14
+            H / 2 + 13
           );
         }
 
