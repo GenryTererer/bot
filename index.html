@@ -237,7 +237,7 @@
           </div>
 
           <div class="mt-3 pt-2.5 border-t border-white/15 flex items-center justify-between text-xs font-bold">
-            <span>Тесты 1–3 дней: <span id="unlockedDaysStat">Закрыты ✅</span></span>
+            <span>Тесты 1–3 дней: <span id="unlockedDaysStat">Закрыты, 4-й открыт</span></span>
             <span>Рекорд 2048: <span id="bestMergeStat">0</span></span>
           </div>
         </div>
@@ -477,6 +477,7 @@
     const CLOSED_QUIZ_IDS = ['intro_quiz', 'parcel_personality_test', 'day3_intuition_quiz'];
     const DEDUCT_170_CODE = 'СНЯТЬ170';
     const DEDUCT_170_AMOUNT = 170;
+    const RESET_GAMES_CODE = 'ОБНУЛИТЬИГРЫ';
 
     const SECRET_PROMOS = {
       'ЛЮБИМАЯ': 50,
@@ -680,6 +681,20 @@
       grandCongratsSeen: false,
     };
 
+    function sumGameStars(dailyEarnedObj) {
+      if (!dailyEarnedObj || typeof dailyEarnedObj !== 'object') return 0;
+      return Object.values(dailyEarnedObj).reduce((acc, v) => acc + Math.max(0, Number(v || 0)), 0);
+    }
+
+    function zeroOutGameStarsInState(targetState) {
+      const prevGameStars = sumGameStars(targetState.dailyEarned);
+      const rawBalance = Math.max(0, Number(targetState.balance || 0));
+      targetState.balance = Math.max(0, rawBalance - prevGameStars);
+      targetState.dailyEarned = {};
+      targetState.bestMerge = 0;
+      return prevGameStars;
+    }
+
     let state = loadState();
     let activeChallenge = null;
     let activeGameCleanup = null;
@@ -715,11 +730,10 @@
         ? rawObj.alchemyDiscovered
         : ['love', 'choco', 'rose', 'cloud'];
 
-      // Гарантируем, что тесты 1–3 дней закрыты (кроме day4_final_quiz)
       const prevCompleted = Array.isArray(rawObj.completedOneTime) ? rawObj.completedOneTime : [];
       const mergedCompleted = Array.from(new Set([...prevCompleted, ...CLOSED_QUIZ_IDS]));
 
-      return {
+      const normalized = {
         ...DEFAULT_STATE,
         ...rawObj,
         balance: Math.max(0, Number(rawObj.balance || 0)),
@@ -732,6 +746,10 @@
         alchemyDiscovered: discovered,
         grandCongratsSeen: Boolean(rawObj.grandCongratsSeen),
       };
+
+      // Обнуляем игровые звёзды, которые успели накликать без игры
+      zeroOutGameStarsInState(normalized);
+      return normalized;
     }
 
     function loadState() {
@@ -791,7 +809,7 @@
               cloudParsed.redeemedPromos.length > 0;
             if (localEmpty && cloudHasProgress) {
               state = cloudParsed;
-              localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+              saveState();
               renderAll();
             }
           } catch (e) {}
@@ -806,7 +824,7 @@
 
     function getDailyEarnedFor(gameId) {
       const key = `${getTodayKey()}_${gameId}`;
-      return Number(state.dailyEarned[key] || 0);
+      return Number((state.dailyEarned && state.dailyEarned[key]) || 0);
     }
 
     function getGameCap(item) {
@@ -1119,6 +1137,17 @@
       showGiftPopup('✂️', 'Списание звёздочек', msg);
     }
 
+    function applyResetGamesPromo() {
+      const feedback = document.getElementById('promoFeedback');
+      const removedStars = zeroOutGameStarsInState(state);
+      saveState();
+      renderAll();
+
+      const msg = `🔄 Прогресс игр обнулён: на всех играх 0 ✨, снято ${removedStars} ✨ за игры. Баланс: ${state.balance} ✨.`;
+      if (feedback) feedback.textContent = msg;
+      showGiftPopup('🔄', 'Игры обнулены', msg);
+    }
+
     function sendGiftsToBot() {
       const banner = document.getElementById('botConfirmBanner');
       if (!state.selectedGifts.length) {
@@ -1185,6 +1214,12 @@
           if (raw === DEDUCT_170_CODE) {
             promoInput.value = '';
             applyDeduct170Promo();
+            return;
+          }
+
+          if (raw === RESET_GAMES_CODE) {
+            promoInput.value = '';
+            applyResetGamesPromo();
             return;
           }
 
@@ -2488,6 +2523,7 @@
     document.getElementById('openGrandCongratsFromBag').addEventListener('click', openGrandCongratsModal);
 
     initTabsAndPromo();
+    saveState();
     renderAll();
     syncFromTelegramCloud();
   </script>
