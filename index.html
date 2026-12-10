@@ -34,7 +34,7 @@
     };
   </script>
   <style>
-- {
+    * {
       box-sizing: border-box;
       -webkit-tap-highlight-color: transparent;
       user-select: none;
@@ -126,46 +126,6 @@
     .animate-float {
       animation: floatSlow 2.6s ease-in-out infinite;
     }
-
-    @keyframes m3DropIn {
-      0% { transform: translateY(-18px) scale(0.75); opacity: 0.35; }
-      70% { transform: translateY(2px) scale(1.04); opacity: 1; }
-      100% { transform: translateY(0) scale(1); opacity: 1; }
-    }
-    .m3-drop {
-      animation: m3DropIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
-    }
-
-    @keyframes m3Shake {
-      0%, 100% { transform: translateX(0); }
-      25% { transform: translateX(-5px); }
-      75% { transform: translateX(5px); }
-    }
-    .m3-shake {
-      animation: m3Shake 0.24s ease-in-out;
-    }
-
-    @keyframes m3BeamH {
-      0% { transform: scaleX(0.1); opacity: 1; }
-      60% { transform: scaleX(1); opacity: 0.95; }
-      100% { transform: scaleX(1.05); opacity: 0; }
-    }
-    @keyframes m3BeamV {
-      0% { transform: scaleY(0.1); opacity: 1; }
-      60% { transform: scaleY(1); opacity: 0.95; }
-      100% { transform: scaleY(1.05); opacity: 0; }
-    }
-    @keyframes m3PopFloat {
-      0% { transform: translate(-50%, 0) scale(0.8); opacity: 1; }
-      100% { transform: translate(-50%, -34px) scale(1.12); opacity: 0; }
-    }
-    @keyframes m3PulseGlow {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(207, 140, 37, 0.45); }
-      50% { box-shadow: 0 0 12px 3px rgba(217, 90, 125, 0.55); }
-    }
-    .m3-special-glow {
-      animation: m3PulseGlow 1.4s infinite ease-in-out;
-    }
   </style>
 </head>
 <body>
@@ -193,7 +153,6 @@
             </div>
           </div>
 
-          <!-- Баланс очков (Купидонок) и милое пожелание -->
           <div class="flex items-center gap-2 shrink-0">
             <div class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-cupid-goldLight to-amber-50 border border-cupid-gold/60 text-right">
               <div class="text-[9px] font-extrabold uppercase text-amber-900/75 leading-none">Баланс</div>
@@ -208,7 +167,6 @@
           </div>
         </div>
 
-        <!-- Навигация по вкладкам -->
         <nav class="grid grid-cols-3 gap-1.5 mt-2.5 bg-cupid-blushSoft/70 p-1 rounded-xl border border-cupid-blush">
           <button
             type="button"
@@ -239,18 +197,17 @@
     <main class="scroll-area">
       <!-- ВКЛАДКА 1: 4 ДНЯ КВЕСТА И МИНИ-ИГРЫ -->
       <section id="tab-days" class="space-y-3">
-        <!-- Баннер текущей цели -->
         <div class="bg-gradient-to-br from-cupid-wine to-cupid-burgundy text-cupid-cream rounded-3xl p-4 shadow-md relative overflow-hidden">
           <div class="flex items-start justify-between gap-3">
             <div>
               <span class="inline-block px-2.5 py-0.5 rounded-full bg-white/15 text-[11px] font-bold mb-1.5">
-                📅 Вступительный бонус + Игра 2048 • Прогресс сохраняется
+                📅 4 дня приключений • Прогресс сохраняется
               </span>
               <h1 class="text-lg sm:text-xl font-black leading-snug mb-1">
                 Собирай валюту ✨ для подарков
               </h1>
               <p class="text-xs text-cupid-cream/90 leading-relaxed">
-                Забери разовый стартовый бонус в <strong>Шифр-опросе</strong>, а затем соединяй сердечки в <strong>«Любовь 2048»</strong>, чтобы заработать валюту на <strong>Сумку</strong>, <strong>Сладкий подарок</strong> и <strong>Конструктор</strong>!
+                Проходи задания, играй в мини-игры и собирай звёздочки ✨ на <strong>Сумку</strong>, <strong>Конструктор</strong>, <strong>Плюшевую игрушку</strong>, <strong>Мини-букетик</strong> и <strong>Сладкий подарок</strong>!
               </p>
             </div>
             <div class="text-3xl animate-float shrink-0">💘</div>
@@ -262,20 +219,20 @@
           </div>
         </div>
 
-        <!-- Календарь на 4 дня (скромный ежедневный бонус) -->
+        <!-- Календарь на 4 дня -->
         <div class="bg-white border border-cupid-blush rounded-2xl p-3 shadow-sm">
           <div class="flex items-center justify-between mb-2">
             <span class="text-xs font-black text-cupid-dark">📆 Спецзадания на 4 дня</span>
-            <span class="text-[11px] font-bold text-cupid-burgundy/75">День 2, 3, 4 — мини-сюрпризы ✨</span>
+            <span class="text-[11px] font-bold text-cupid-burgundy/75">Ежедневные бонусы ✨</span>
           </div>
           <div id="dailyCheckinGrid" class="grid grid-cols-4 gap-1.5"></div>
         </div>
 
-        <!-- Поле для секретного промокода от Купидона -->
+        <!-- Поле для секретного промокода -->
         <div class="bg-white border border-cupid-blush rounded-2xl p-3 shadow-sm">
           <div class="flex items-center justify-between mb-1.5">
             <span class="text-xs font-black text-cupid-dark">🎟️ Секретный промокод</span>
-            <span class="text-[11px] font-bold text-cupid-gold">+25 / +50 ✨</span>
+            <span class="text-[11px] font-bold text-cupid-gold">+20 / +25 / +50 ✨</span>
           </div>
           <div class="flex items-center gap-2">
             <input
@@ -296,19 +253,17 @@
         </div>
 
         <!-- Список этапов -->
-        <div id="daysContainer" class="space-y-2.5">
-          <!-- Карточки генерятся через JS -->
-        </div>
+        <div id="daysContainer" class="space-y-2.5"></div>
       </section>
 
-      <!-- ВКЛАДКА 2: ВИТРИНА ПОДАРКОВ ЗА ОЧКИ -->
+      <!-- ВКЛАДКА 2: ВИТРИНА ПОДАРКОВ -->
       <section id="tab-shop" class="hidden space-y-3">
         <div class="bg-white border border-cupid-blush rounded-2xl p-3.5 shadow-sm">
           <div class="flex items-center justify-between gap-2">
             <div>
               <h2 class="text-base font-black text-cupid-dark">🎁 Витрина подарков</h2>
               <p class="text-xs text-cupid-burgundy/80">
-                Выбирай то, что хочется больше всего! Можно забрать один большой приз или несколько.
+                Выбирай то, что хочется больше всего! Всего подарков на 1 440 ✨.
               </p>
             </div>
             <div class="px-3 py-1.5 rounded-xl bg-cupid-goldLight border border-cupid-gold text-xs font-black text-cupid-dark shrink-0">
@@ -317,9 +272,7 @@
           </div>
         </div>
 
-        <div id="shopGrid" class="grid grid-cols-1 gap-2.5">
-          <!-- Карточки подарков генерятся через JS -->
-        </div>
+        <div id="shopGrid" class="grid grid-cols-1 gap-2.5"></div>
       </section>
 
       <!-- ВКЛАДКА 3: МОИ ВЫБРАННЫЕ ПОДАРКИ И ОТПРАВКА В БОТ -->
@@ -330,9 +283,7 @@
             Все выбранные за очки подарки сохраняются здесь. Когда будешь готова — нажми кнопку ниже, чтобы отправить свой выбор Купидону!
           </p>
 
-          <div id="claimedList" class="space-y-2 mb-4">
-            <!-- Выбранные подарки -->
-          </div>
+          <div id="claimedList" class="space-y-2 mb-4"></div>
 
           <div id="botConfirmBanner" class="hidden mb-3 p-3 rounded-2xl bg-cupid-blushSoft border border-cupid-blush text-xs font-bold text-cupid-dark leading-relaxed"></div>
 
@@ -378,7 +329,7 @@
     </div>
   </div>
 
-  <!-- ==================== МОДАЛЬНОЕ ОКНО ВЫБРАННОГО ПОДАРКА ==================== -->
+  <!-- ==================== МОДАЛЬНОЕ ОКНО ВЫБРАННОГО ПОДАРКА / УВЕДОМЛЕНИЯ ==================== -->
   <div
     id="giftModal"
     class="hidden fixed inset-0 z-50 bg-cupid-dark/60 backdrop-blur-sm flex items-center justify-center p-4"
@@ -409,16 +360,17 @@
     } catch (e) {}
 
     const STORAGE_KEY = 'cupid_advent_quest_v2';
-    const DAILY_LOGIN_REWARD = 40; // Ежедневный бонус входа (День 1)
-    const DAILY_NEXT_DAYS_REWARD = 20; // Ежедневный бонус входа за последующие дни (Дни 2–4)
-    const DAILY_MERGE_CAP = 120;   // Дневной лимит звёздочек ✨ для 2048
-    const DAILY_GAME_CAP = 100;    // Дневной лимит звёздочек ✨ для игр Дней 2, 3 и 4
+    const CLOUD_STORAGE_KEY = 'cupid_quest_cloud_v1';
+    const DAILY_LOGIN_REWARD = 40;
+    const DAILY_NEXT_DAYS_REWARD = 20;
+    const DAILY_MERGE_CAP = 120;
+    const DAILY_GAME_CAP = 100;
     const SECRET_PROMOS = {
       'ЛЮБИМАЯ': 50,
       'СЮРПРИЗ': 25,
+      'ФИНАЛ': 20,
     };
-    const UNLOCKED_DAY_LIMIT = 3; // Открыты Дни 1–3; День 4 закрыт до завтра
-    const CLOUD_STORAGE_KEY = 'cupid_quest_cloud_v1';
+    const UNLOCKED_DAY_LIMIT = 3; // Поменяй на 4, когда откроешь 4-й день
 
     const QUEST_DAYS = [
       {
@@ -436,7 +388,7 @@
         id: 'merge_2048',
         badge: 'День 1 • Игра дня',
         title: 'Купидон 2048',
-        sub: 'Соединяй сердечки и подарки! Награда за крупные комбинации 32+ (до 120 ✨ в день).',
+        sub: 'Соединяй сердечки и подарки! Награда за крупные комбинации (до 120 ✨ в день).',
         reward: DAILY_MERGE_CAP,
         oneTimeOnly: false,
         type: 'merge2048',
@@ -446,7 +398,7 @@
         id: 'parcel_personality_test',
         badge: 'День 2 • Мини-тест',
         title: 'Какая ты посылка Купидона?',
-        sub: 'Ответь на 3 лёгких вопроса о настроении и узнай свой секретный тип посылки (+15 ✨).',
+        sub: 'Ответь на 3 лёгких вопроса о настроении и получи +15 ✨ (разовый бонус).',
         reward: 15,
         oneTimeOnly: true,
         type: 'parcel_test',
@@ -456,7 +408,7 @@
         id: 'match3_hearts',
         badge: 'День 2 • Игра дня',
         title: 'Три в ряд: Кристаллы любви',
-        sub: 'Меняй местами соседние символы за 18 ходов и зарабатывай до 100 ✨ в день.',
+        sub: 'Собирай комбинации и зарабатывай до 100 ✨ в день.',
         reward: DAILY_GAME_CAP,
         oneTimeOnly: false,
         type: 'match3',
@@ -466,7 +418,7 @@
         id: 'day3_intuition_quiz',
         badge: 'День 3 • Сюрприз дня',
         title: 'Интуиция сердца: Правда или миф?',
-        sub: 'Ответь на 4 шуточных утверждения от Купидона и забери +30 ✨ (разовый бонус).',
+        sub: 'Ответь на утверждения от Купидона и забери +30 ✨ (разовый бонус).',
         reward: 30,
         oneTimeOnly: true,
         type: 'day3_intuition',
@@ -476,20 +428,40 @@
         id: 'memory_pairs',
         badge: 'День 3 • Игра дня',
         title: 'Секрет Купидона: Найди пару',
-        sub: 'Открывай карточки с сердечками и подарками, находи пары (+5 ✨) и забирай до 100 ✨ в день.',
+        sub: 'Открывай карточки с сердечками и подарками и забирай до 100 ✨ в день.',
         reward: DAILY_GAME_CAP,
         oneTimeOnly: false,
         type: 'memory',
       },
       {
         day: 4,
-        id: 'stack_tower',
-        badge: 'День 4 • Игра дня',
-        title: 'Башня подарков Купидона',
-        sub: 'Останавливай коробки ровно друг на друга и получай до 100 ✨ в день.',
-        reward: DAILY_GAME_CAP,
+        id: 'day4_final_quiz',
+        badge: 'День 4 • Финальный тест',
+        title: 'Финальная проверка любви',
+        sub: 'Ответь на 4 финальных вопроса Купидона и получи +20 ✨ (разовый бонус).',
+        reward: 20,
+        oneTimeOnly: true,
+        type: 'day4_quiz',
+      },
+      {
+        day: 4,
+        id: 'stack5_tower',
+        badge: 'День 4 • Финал • Игра 1/2',
+        title: 'Башня подарков: 5 этажей',
+        sub: 'Поднимись на 5 этажей с 3 жизнями: лови подарки, обходи ложные коробки и забирай до 100 ✨ в день.',
+        reward: 100,
         oneTimeOnly: false,
-        type: 'stack',
+        type: 'stack5',
+      },
+      {
+        day: 4,
+        id: 'route5_delivery',
+        badge: 'День 4 • Финал • Игра 2/2',
+        title: 'Доставка по 5 станциям',
+        sub: 'Пройди 5 этапов доставки от ленточки до финального сундука и заработай до 100 ✨ в день.',
+        reward: 100,
+        oneTimeOnly: false,
+        type: 'route5',
       },
     ];
 
@@ -533,6 +505,29 @@
         title: 'Сладкий подарок',
         desc: 'Набор любимых сладостей, шоколада и вкусного настроения.',
         price: 180,
+      },
+    ];
+
+    const DAY4_FINAL_QUIZ_QUESTIONS = [
+      {
+        q: '1. Что самое главное в финальном дне квеста Купидона?',
+        opts: ['Твоя улыбка и хорошее настроение 💖', 'Только быстрый клик', 'Скучный отчёт'],
+        correct: 0,
+      },
+      {
+        q: '2. Какую суперсилу выбирает Купидон для доставки подарков?',
+        opts: ['Телепорт нежности и сюрпризов ✨', 'Невидимость без открытки', 'Зимнюю спячку'],
+        correct: 0,
+      },
+      {
+        q: '3. Сколько этажей в финальной Башне подарков Купидона?',
+        opts: ['Ровно 5 этажей 🏆', 'Только один этаж', 'Сто этажей'],
+        correct: 0,
+      },
+      {
+        q: '4. Кому достаётся главный приз всего приключения?',
+        opts: ['Самой лучшей девушке на свете 💘', 'Случайному прохожему', 'Почтовому голубю'],
+        correct: 0,
       },
     ];
 
@@ -636,6 +631,11 @@
       return Number(state.dailyEarned[key] || 0);
     }
 
+    function getGameCap(item) {
+      if (typeof item.reward === 'number' && !item.oneTimeOnly) return item.reward;
+      return item.type === 'merge2048' ? DAILY_MERGE_CAP : DAILY_GAME_CAP;
+    }
+
     function addDailyGameStars(gameId, cap, amount) {
       const key = `${getTodayKey()}_${gameId}`;
       const already = Number(state.dailyEarned[key] || 0);
@@ -711,7 +711,7 @@
       QUEST_DAYS.forEach((item) => {
         const isDayLocked = item.day > UNLOCKED_DAY_LIMIT;
         const isOneTimeDone = item.oneTimeOnly && state.completedOneTime.includes(item.id);
-        const cap = item.type === 'merge2048' ? DAILY_MERGE_CAP : DAILY_GAME_CAP;
+        const cap = getGameCap(item);
         const earnedToday = item.oneTimeOnly ? 0 : getDailyEarnedFor(item.id);
 
         const card = document.createElement('div');
@@ -825,7 +825,8 @@
     function renderBag() {
       const list = document.getElementById('claimedList');
       if (!list) return;
-  if (!state.selectedGifts.length) {
+
+      if (!state.selectedGifts.length) {
         list.innerHTML = `
           <div class="p-4 rounded-2xl bg-cupid-blushSoft/60 border border-cupid-blush text-center text-xs font-bold text-cupid-burgundy/80">
             Пока подарков не выбрано — загляни во вкладку «Подарки» ✨
@@ -851,34 +852,6 @@
         )
         .join('');
     }
-
-    // Расширяем промокоды: сохраняем ЛЮБИМАЯ (50) и СЮРПРИЗ (25), добавляем ФИНАЛ (20) и восстановление ВОССТАНОВИТЬ
-    const EXTRA_PROMOS = {
-      'ФИНАЛ': 20,
-    };
-
-    const DAY4_FINAL_QUIZ_QUESTIONS = [
-      {
-        q: '1. Что самое главное в финальном дне квеста Купидона?',
-        opts: ['Твоя улыбка и хорошее настроение 💖', 'Только быстрый клик', 'Скучный отчёт'],
-        correct: 0,
-      },
-      {
-        q: '2. Какую суперсилу выбирает Купидон для доставки подарков?',
-        opts: ['Телепорт нежности и сюрпризов ✨', 'Невидимость без открытки', 'Зимнюю спячку'],
-        correct: 0,
-      },
-      {
-        q: '3. Сколько этажей в финальной Башне подарков Купидона?',
-        opts: ['Ровно 5 этажей 🏆', 'Только один этаж', 'Сто этажей'],
-        correct: 0,
-      },
-      {
-        q: '4. Кому достаётся главный приз всего приключения?',
-        opts: ['Самой лучшей девушке на свете 💘', 'Случайному прохожему', 'Почтовому голубю'],
-        correct: 0,
-      },
-    ];
 
     function applyRestorePromoCode() {
       const feedback = document.getElementById('promoFeedback');
@@ -970,8 +943,7 @@
             return;
           }
 
-          const allPromos = { ...SECRET_PROMOS, ...EXTRA_PROMOS };
-          if (!Object.prototype.hasOwnProperty.call(allPromos, raw)) {
+          if (!Object.prototype.hasOwnProperty.call(SECRET_PROMOS, raw)) {
             if (feedback) feedback.textContent = 'Такого промокода нет — проверь написание 💌';
             return;
           }
@@ -981,7 +953,7 @@
             return;
           }
 
-          const bonus = allPromos[raw];
+          const bonus = SECRET_PROMOS[raw];
           state.redeemedPromos.push(raw);
           state.balance += bonus;
           saveState();
@@ -1029,7 +1001,7 @@
       } else {
         body.innerHTML = `
           <div class="p-4 rounded-2xl bg-cupid-blushSoft/70 border border-cupid-blush text-xs font-bold text-cupid-dark space-y-3">
-            <div>Испытание «${item.title}» готово к запуску.</div>
+            <div>Задание «${item.title}» готово к прохождению.</div>
             <button type="button" id="quickCompleteDemoBtn" class="btn-primary w-full py-2.5 px-4 rounded-xl text-xs font-extrabold cursor-pointer">
               Завершить и получить награду ✨
             </button>
@@ -1046,8 +1018,7 @@
                 renderAll();
               }
             } else {
-              const cap = item.type === 'merge2048' ? DAILY_MERGE_CAP : DAILY_GAME_CAP;
-              addDailyGameStars(item.id, cap, 25);
+              addDailyGameStars(item.id, getGameCap(item), 25);
             }
             closeChallengeModal();
           });
@@ -1057,7 +1028,6 @@
       modal.classList.remove('hidden');
     }
 
-    // Новый тест 4-го дня (+20 ✨)
     function renderDay4Quiz(container, item) {
       let step = 0;
       let score = 0;
@@ -1123,16 +1093,15 @@
       drawQuestion();
     }
 
-    // Масштабная игра 4-го дня №1: «Башня подарков: 5 этажей» (3 жизни, золотые и ложные коробки, до 100 ✨)
     function renderStack5Game(container, item) {
       const maxFloors = 5;
       let floor = 1;
       let lives = 3;
       let sessionStars = 0;
-      let pos = 1; // 0, 1, 2 — позиция на линии из 3 колонок
-      let kind = 'normal'; // 'normal' | 'gold' | 'trap'
+      let pos = 1;
+      let kind = 'normal';
       let finished = false;
-      const cap = item.reward || DAILY_GAME_CAP;
+      const cap = getGameCap(item);
 
       function rollNextDrop() {
         pos = Math.floor(Math.random() * 3);
@@ -1264,7 +1233,6 @@
       draw();
     }
 
-    // Масштабная игра 4-го дня №2: «Доставка по 5 станциям» (5 этапов маршрута, до 100 ✨)
     function renderRoute5Game(container, item) {
       const stations = [
         {
@@ -1306,7 +1274,7 @@
 
       let idx = 0;
       let earnedInRoute = 0;
-      const cap = item.reward || DAILY_GAME_CAP;
+      const cap = getGameCap(item);
 
       function renderStep() {
         const earnedToday = getDailyEarnedFor(item.id);
