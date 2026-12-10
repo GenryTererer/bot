@@ -370,7 +370,7 @@
       'СЮРПРИЗ': 25,
       'ФИНАЛ': 20,
     };
-    const UNLOCKED_DAY_LIMIT = 3; // Поменяй на 4, когда откроешь 4-й день
+    const UNLOCKED_DAY_LIMIT = 3; // По умолчанию открыты Дни 1–3; промокод ФИНАЛ или значение 4 открывает День 4
 
     const QUEST_DAYS = [
       {
@@ -545,17 +545,29 @@
     let state = loadState();
     let activeChallenge = null;
 
+    function getEffectiveUnlockedDays() {
+      const fromState = Number(state.unlockedDays || 0);
+      const fromPromo = Array.isArray(state.redeemedPromos) && state.redeemedPromos.includes('ФИНАЛ') ? 4 : 0;
+      return Math.max(UNLOCKED_DAY_LIMIT, fromState, fromPromo);
+    }
+
     function normalizeState(rawObj) {
       if (!rawObj || typeof rawObj !== 'object') return { ...DEFAULT_STATE };
+      const redeemed = Array.isArray(rawObj.redeemedPromos) ? rawObj.redeemedPromos : [];
+      const unlocked = Math.max(
+        UNLOCKED_DAY_LIMIT,
+        Number(rawObj.unlockedDays || 0),
+        redeemed.includes('ФИНАЛ') ? 4 : 0
+      );
       return {
         ...DEFAULT_STATE,
         ...rawObj,
         completedOneTime: Array.isArray(rawObj.completedOneTime) ? rawObj.completedOneTime : [],
         claimedCheckins: Array.isArray(rawObj.claimedCheckins) ? rawObj.claimedCheckins : [],
-        redeemedPromos: Array.isArray(rawObj.redeemedPromos) ? rawObj.redeemedPromos : [],
+        redeemedPromos: redeemed,
         dailyEarned: rawObj.dailyEarned && typeof rawObj.dailyEarned === 'object' ? rawObj.dailyEarned : {},
         selectedGifts: Array.isArray(rawObj.selectedGifts) ? rawObj.selectedGifts : [],
-        unlockedDays: UNLOCKED_DAY_LIMIT,
+        unlockedDays: unlocked,
       };
     }
 
@@ -583,6 +595,7 @@
     }
 
     function saveState() {
+      state.unlockedDays = getEffectiveUnlockedDays();
       const serialized = JSON.stringify(state);
       try {
         localStorage.setItem(STORAGE_KEY, serialized);
@@ -605,12 +618,14 @@
               state.balance === 0 &&
               state.selectedGifts.length === 0 &&
               state.completedOneTime.length === 0 &&
-              state.claimedCheckins.length === 0;
+              state.claimedCheckins.length === 0 &&
+              state.redeemedPromos.length === 0;
             const cloudHasProgress =
               cloudParsed.balance > 0 ||
               cloudParsed.selectedGifts.length > 0 ||
               cloudParsed.completedOneTime.length > 0 ||
-              cloudParsed.claimedCheckins.length > 0;
+              cloudParsed.claimedCheckins.length > 0 ||
+              cloudParsed.redeemedPromos.length > 0;
             if (localEmpty && cloudHasProgress) {
               state = cloudParsed;
               localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -670,8 +685,10 @@
       if (!grid) return;
       grid.innerHTML = '';
 
+      const maxOpenDay = getEffectiveUnlockedDays();
+
       for (let d = 1; d <= 4; d++) {
-        const isLockedDay = d > UNLOCKED_DAY_LIMIT;
+        const isLockedDay = d > maxOpenDay;
         const claimed = state.claimedCheckins.includes(d);
         const reward = d === 1 ? DAILY_LOGIN_REWARD : DAILY_NEXT_DAYS_REWARD;
         const btn = document.createElement('button');
@@ -708,8 +725,10 @@
       if (!container) return;
       container.innerHTML = '';
 
+      const maxOpenDay = getEffectiveUnlockedDays();
+
       QUEST_DAYS.forEach((item) => {
-        const isDayLocked = item.day > UNLOCKED_DAY_LIMIT;
+        const isDayLocked = item.day > maxOpenDay;
         const isOneTimeDone = item.oneTimeOnly && state.completedOneTime.includes(item.id);
         const cap = getGameCap(item);
         const earnedToday = item.oneTimeOnly ? 0 : getDailyEarnedFor(item.id);
@@ -887,6 +906,7 @@
       state.redeemedPromos = ['ВОССТАНОВИТЬ'];
       if (hadSurprise) state.redeemedPromos.push('СЮРПРИЗ');
       if (hadFinal) state.redeemedPromos.push('ФИНАЛ');
+      state.unlockedDays = hadFinal ? 4 : UNLOCKED_DAY_LIMIT;
 
       saveState();
       renderAll();
@@ -949,20 +969,42 @@
           }
 
           if (state.redeemedPromos.includes(raw)) {
-            if (feedback) feedback.textContent = `Промокод «${raw}» уже был активирован ✅`;
+            if (raw === 'ФИНАЛ' && getEffectiveUnlockedDays() < 4) {
+              state.unlockedDays = 4;
+              saveState();
+              renderAll();
+              if (feedback) feedback.textContent = '🎉 4-й день открыт! Задания финала уже ждут тебя ✨';
+            } else if (feedback) {
+              feedback.textContent = `Промокод «${raw}» уже был активирован ✅`;
+            }
             return;
           }
 
           const bonus = SECRET_PROMOS[raw];
           state.redeemedPromos.push(raw);
           state.balance += bonus;
+          if (raw === 'ФИНАЛ') {
+            state.unlockedDays = 4;
+          }
           saveState();
           renderAll();
           promoInput.value = '';
-          if (feedback) {
-            feedback.textContent = `🎉 Промокод «${raw}» сработал! Начислено +${bonus} ✨`;
+
+          if (raw === 'ФИНАЛ') {
+            if (feedback) {
+              feedback.textContent = `🎉 Промокод «ФИНАЛ» сработал! +${bonus} ✨ и 4-й день открыт!`;
+            }
+            showGiftPopup(
+              '🏆',
+              '4-й день открыт и +20 ✨!',
+              'Промокод «ФИНАЛ» зачислил +20 ✨ и открыл все задания 4-го дня: финальный тест и две масштабные игры!'
+            );
+          } else {
+            if (feedback) {
+              feedback.textContent = `🎉 Промокод «${raw}» сработал! Начислено +${bonus} ✨`;
+            }
+            showGiftPopup('🎟️', `Промокод «${raw}»!`, `На баланс добавлено +${bonus} ✨.`);
           }
-          showGiftPopup('🎟️', `Промокод «${raw}»!`, `На баланс добавлено +${bonus} ✨.`);
         });
       }
     }
