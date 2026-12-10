@@ -237,7 +237,7 @@
           </div>
 
           <div class="mt-3 pt-2.5 border-t border-white/15 flex items-center justify-between text-xs font-bold">
-            <span>Тесты 1–3 дней: <span id="unlockedDaysStat">Закрыты, 4-й открыт</span></span>
+            <span>4-й день: <span id="unlockedDaysStat">Сброшен за сегодня</span></span>
             <span>Рекорд 2048: <span id="bestMergeStat">0</span></span>
           </div>
         </div>
@@ -473,18 +473,20 @@
     const DAILY_GAME_CAP = 100;
     const DAILY_DAY4_GAME_CAP = 50;
 
-    // Тесты 1–3 дней закрыты (уже отмечены пройденными), открыт только тест 4-го дня
+    // Тесты 1–3 дней закрыты (уже отмечены пройденными), а тест 4-го дня сброшен за сегодня и открыт
     const CLOSED_QUIZ_IDS = ['intro_quiz', 'parcel_personality_test', 'day3_intuition_quiz'];
+    const DAY4_RESET_MARKER = 'day4_reset_2026_12_10';
     const DEDUCT_170_CODE = 'СНЯТЬ170';
     const DEDUCT_170_AMOUNT = 170;
     const RESET_GAMES_CODE = 'ОБНУЛИТЬИГРЫ';
+    const RESET_DAY4_CODE = 'СБРОС4ДНЯ';
 
     const SECRET_PROMOS = {
       'ЛЮБИМАЯ': 50,
       'СЮРПРИЗ': 25,
       'ФИНАЛ': 20,
     };
-    const UNLOCKED_DAY_LIMIT = 3;
+    const UNLOCKED_DAY_LIMIT = 4;
 
     const QUEST_DAYS = [
       {
@@ -552,7 +554,7 @@
         id: 'day4_final_quiz',
         badge: 'День 4 • Открытый тест',
         title: 'Финальная проверка любви',
-        sub: 'Единственный открытый тест: ответь на 4 вопроса Купидона и получи +20 ✨ (разовый бонус).',
+        sub: 'Сброшен за сегодня: ответь на 4 вопроса Купидона по новой и получи +20 ✨.',
         reward: 20,
         oneTimeOnly: true,
         type: 'day4_quiz',
@@ -672,7 +674,7 @@
       balance: 0,
       completedOneTime: [...CLOSED_QUIZ_IDS],
       claimedCheckins: [],
-      redeemedPromos: [],
+      redeemedPromos: [DAY4_RESET_MARKER],
       dailyEarned: {},
       bestMerge: 0,
       selectedGifts: [],
@@ -681,18 +683,55 @@
       grandCongratsSeen: false,
     };
 
-    function sumGameStars(dailyEarnedObj) {
-      if (!dailyEarnedObj || typeof dailyEarnedObj !== 'object') return 0;
-      return Object.values(dailyEarnedObj).reduce((acc, v) => acc + Math.max(0, Number(v || 0)), 0);
+    function getTodayKey() {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     }
 
-    function zeroOutGameStarsInState(targetState) {
-      const prevGameStars = sumGameStars(targetState.dailyEarned);
-      const rawBalance = Math.max(0, Number(targetState.balance || 0));
-      targetState.balance = Math.max(0, rawBalance - prevGameStars);
-      targetState.dailyEarned = {};
+    function resetTodayAndDay4ProgressInState(targetState) {
+      const todayPrefix = `${getTodayKey()}_`;
+      const day4GameIds = ['love_alchemy', 'cupid_dash'];
+      const oldDaily = targetState.dailyEarned && typeof targetState.dailyEarned === 'object'
+        ? targetState.dailyEarned
+        : {};
+
+      let starsToRefundFromBalance = 0;
+      const nextDaily = {};
+
+      Object.entries(oldDaily).forEach(([key, val]) => {
+        const numVal = Math.max(0, Number(val || 0));
+        const isTodayKey = key.startsWith(todayPrefix);
+        const isDay4Key = day4GameIds.some((gid) => key.endsWith(`_${gid}`));
+        if (isTodayKey || isDay4Key) {
+          starsToRefundFromBalance += numVal;
+        } else {
+          nextDaily[key] = numVal;
+        }
+      });
+
+      const completedList = Array.isArray(targetState.completedOneTime) ? targetState.completedOneTime : [];
+      if (completedList.includes('day4_final_quiz')) {
+        starsToRefundFromBalance += 20;
+      }
+
+      targetState.dailyEarned = nextDaily;
       targetState.bestMerge = 0;
-      return prevGameStars;
+      targetState.completedOneTime = Array.from(
+        new Set([...completedList.filter((id) => id !== 'day4_final_quiz'), ...CLOSED_QUIZ_IDS])
+      );
+      targetState.claimedCheckins = (Array.isArray(targetState.claimedCheckins) ? targetState.claimedCheckins : [])
+        .filter((d) => Number(d) !== 4);
+
+      const redeemed = Array.isArray(targetState.redeemedPromos) ? [...targetState.redeemedPromos] : [];
+      if (!redeemed.includes(DAY4_RESET_MARKER)) {
+        redeemed.push(DAY4_RESET_MARKER);
+      }
+      targetState.redeemedPromos = redeemed;
+      targetState.unlockedDays = UNLOCKED_DAY_LIMIT;
+
+      const rawBalance = Math.max(0, Number(targetState.balance || 0));
+      targetState.balance = Math.max(0, rawBalance - starsToRefundFromBalance);
+      return starsToRefundFromBalance;
     }
 
     let state = loadState();
@@ -713,52 +752,51 @@
     }
 
     function getEffectiveUnlockedDays() {
-      const fromState = Number(state.unlockedDays || 0);
-      const fromPromo = Array.isArray(state.redeemedPromos) && state.redeemedPromos.includes('ФИНАЛ') ? 4 : 0;
-      return Math.max(UNLOCKED_DAY_LIMIT, fromState, fromPromo);
+      return Math.max(UNLOCKED_DAY_LIMIT, Number(state.unlockedDays || 0));
     }
 
     function normalizeState(rawObj) {
-      if (!rawObj || typeof rawObj !== 'object') return { ...DEFAULT_STATE };
+      if (!rawObj || typeof rawObj !== 'object') {
+        const fresh = { ...DEFAULT_STATE };
+        resetTodayAndDay4ProgressInState(fresh);
+        return fresh;
+      }
       const redeemed = Array.isArray(rawObj.redeemedPromos) ? rawObj.redeemedPromos : [];
-      const unlocked = Math.max(
-        UNLOCKED_DAY_LIMIT,
-        Number(rawObj.unlockedDays || 0),
-        redeemed.includes('ФИНАЛ') ? 4 : 0
-      );
       const discovered = Array.isArray(rawObj.alchemyDiscovered) && rawObj.alchemyDiscovered.length >= 4
         ? rawObj.alchemyDiscovered
         : ['love', 'choco', 'rose', 'cloud'];
-
-      const prevCompleted = Array.isArray(rawObj.completedOneTime) ? rawObj.completedOneTime : [];
-      const mergedCompleted = Array.from(new Set([...prevCompleted, ...CLOSED_QUIZ_IDS]));
 
       const normalized = {
         ...DEFAULT_STATE,
         ...rawObj,
         balance: Math.max(0, Number(rawObj.balance || 0)),
-        completedOneTime: mergedCompleted,
+        completedOneTime: Array.isArray(rawObj.completedOneTime) ? rawObj.completedOneTime : [],
         claimedCheckins: Array.isArray(rawObj.claimedCheckins) ? rawObj.claimedCheckins : [],
         redeemedPromos: redeemed,
         dailyEarned: rawObj.dailyEarned && typeof rawObj.dailyEarned === 'object' ? rawObj.dailyEarned : {},
         selectedGifts: Array.isArray(rawObj.selectedGifts) ? rawObj.selectedGifts : [],
-        unlockedDays: unlocked,
+        unlockedDays: UNLOCKED_DAY_LIMIT,
         alchemyDiscovered: discovered,
         grandCongratsSeen: Boolean(rawObj.grandCongratsSeen),
       };
 
-      // Обнуляем игровые звёзды, которые успели накликать без игры
-      zeroOutGameStarsInState(normalized);
+      resetTodayAndDay4ProgressInState(normalized);
       return normalized;
     }
 
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return { ...DEFAULT_STATE };
+        if (!raw) {
+          const fresh = { ...DEFAULT_STATE };
+          resetTodayAndDay4ProgressInState(fresh);
+          return fresh;
+        }
         return normalizeState(JSON.parse(raw));
       } catch (e) {
-        return { ...DEFAULT_STATE };
+        const fresh = { ...DEFAULT_STATE };
+        resetTodayAndDay4ProgressInState(fresh);
+        return fresh;
       }
     }
 
@@ -777,8 +815,10 @@
 
     function saveState() {
       state.balance = Math.max(0, Number(state.balance || 0));
-      state.completedOneTime = Array.from(new Set([...state.completedOneTime, ...CLOSED_QUIZ_IDS]));
-      state.unlockedDays = getEffectiveUnlockedDays();
+      state.completedOneTime = Array.from(
+        new Set([...state.completedOneTime.filter((id) => id !== 'day4_final_quiz'), ...CLOSED_QUIZ_IDS])
+      );
+      state.unlockedDays = UNLOCKED_DAY_LIMIT;
       const serialized = JSON.stringify(state);
       try {
         localStorage.setItem(STORAGE_KEY, serialized);
@@ -797,29 +837,12 @@
           if (err || !cloudVal) return;
           try {
             const cloudParsed = normalizeState(JSON.parse(cloudVal));
-            const localEmpty =
-              state.balance === 0 &&
-              state.selectedGifts.length === 0 &&
-              state.claimedCheckins.length === 0 &&
-              state.redeemedPromos.length === 0;
-            const cloudHasProgress =
-              cloudParsed.balance > 0 ||
-              cloudParsed.selectedGifts.length > 0 ||
-              cloudParsed.claimedCheckins.length > 0 ||
-              cloudParsed.redeemedPromos.length > 0;
-            if (localEmpty && cloudHasProgress) {
-              state = cloudParsed;
-              saveState();
-              renderAll();
-            }
+            state = cloudParsed;
+            saveState();
+            renderAll();
           } catch (e) {}
         });
       } catch (e) {}
-    }
-
-    function getTodayKey() {
-      const now = new Date();
-      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     }
 
     function getDailyEarnedFor(gameId) {
@@ -891,7 +914,9 @@
       document.getElementById('bestMergeStat').textContent = String(state.bestMerge);
 
       const day4QuizDone = state.completedOneTime.includes('day4_final_quiz');
-      document.getElementById('unlockedDaysStat').textContent = day4QuizDone ? 'Закрыты, 4-й пройден ✅' : 'Закрыты, 4-й открыт';
+      document.getElementById('unlockedDaysStat').textContent = day4QuizDone
+        ? 'Тест 4-го дня пройден ✅'
+        : 'Сброшен за сегодня • 0/день ✨';
 
       const allBought = hasBoughtAllGifts();
       const bDays = document.getElementById('allGiftsBannerDays');
@@ -1121,7 +1146,9 @@
       const before = state.balance;
       const deducted = Math.min(before, DEDUCT_170_AMOUNT);
       state.balance = Math.max(0, before - DEDUCT_170_AMOUNT);
-      state.completedOneTime = Array.from(new Set([...state.completedOneTime, ...CLOSED_QUIZ_IDS]));
+      state.completedOneTime = Array.from(
+        new Set([...state.completedOneTime.filter((id) => id !== 'day4_final_quiz'), ...CLOSED_QUIZ_IDS])
+      );
       if (!state.redeemedPromos.includes(DEDUCT_170_CODE)) {
         state.redeemedPromos.push(DEDUCT_170_CODE);
       }
@@ -1137,15 +1164,15 @@
       showGiftPopup('✂️', 'Списание звёздочек', msg);
     }
 
-    function applyResetGamesPromo() {
+    function applyResetDay4TodayPromo() {
       const feedback = document.getElementById('promoFeedback');
-      const removedStars = zeroOutGameStarsInState(state);
+      const removedStars = resetTodayAndDay4ProgressInState(state);
       saveState();
       renderAll();
 
-      const msg = `🔄 Прогресс игр обнулён: на всех играх 0 ✨, снято ${removedStars} ✨ за игры. Баланс: ${state.balance} ✨.`;
+      const msg = `🔄 Прогресс за сегодня и 4-й день сброшен: тест 4-го дня открыт, счётчики игр на 0 ✨, снято ${removedStars} ✨. Баланс: ${state.balance} ✨.`;
       if (feedback) feedback.textContent = msg;
-      showGiftPopup('🔄', 'Игры обнулены', msg);
+      showGiftPopup('🔄', '4-й день и сегодня сброшены', msg);
     }
 
     function sendGiftsToBot() {
@@ -1217,9 +1244,9 @@
             return;
           }
 
-          if (raw === RESET_GAMES_CODE) {
+          if (raw === RESET_GAMES_CODE || raw === RESET_DAY4_CODE) {
             promoInput.value = '';
-            applyResetGamesPromo();
+            applyResetDay4TodayPromo();
             return;
           }
 
