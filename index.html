@@ -92,6 +92,18 @@
       cursor: not-allowed;
     }
 
+    .btn-gold {
+      background: linear-gradient(180deg, #F3B649 0%, #CF8C25 100%);
+      color: #3E0D1C;
+      border: 1px solid rgba(255, 249, 245, 0.7);
+      box-shadow: 0 5px 0 #7B4E0C, 0 10px 20px rgba(207, 140, 37, 0.28);
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+    .btn-gold:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 #7B4E0C;
+    }
+
     .btn-soft {
       background: linear-gradient(180deg, #FFF9F5 0%, #FADBE3 100%);
       color: #721833;
@@ -125,6 +137,17 @@
     }
     .animate-float {
       animation: floatSlow 2.6s ease-in-out infinite;
+    }
+
+    @keyframes confettiFall {
+      0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(380px) rotate(360deg); opacity: 0; }
+    }
+    .confetti-piece {
+      position: absolute;
+      top: -10px;
+      pointer-events: none;
+      animation: confettiFall linear forwards;
     }
   </style>
 </head>
@@ -219,6 +242,19 @@
           </div>
         </div>
 
+        <!-- Баннер поздравления (появляется, когда выкуплены все 5 подарков) -->
+        <div id="allGiftsBannerDays" class="hidden bg-gradient-to-r from-cupid-goldLight via-amber-50 to-cupid-blushSoft border-2 border-cupid-gold rounded-2xl p-3.5 shadow-sm">
+          <div class="flex items-center justify-between gap-2.5">
+            <div>
+              <div class="text-xs font-black text-cupid-dark">👑 Все 5 подарков собраны!</div>
+              <div class="text-[11px] font-bold text-cupid-burgundy/85">Ты прошла весь квест Купидона на 100%!</div>
+            </div>
+            <button type="button" id="openGrandCongratsFromDays" class="btn-gold px-3 py-2 rounded-xl text-xs font-black shrink-0 cursor-pointer">
+              Поздравление 💌
+            </button>
+          </div>
+        </div>
+
         <!-- Календарь на 4 дня -->
         <div class="bg-white border border-cupid-blush rounded-2xl p-3 shadow-sm">
           <div class="flex items-center justify-between mb-2">
@@ -272,13 +308,33 @@
           </div>
         </div>
 
+        <div id="allGiftsBannerShop" class="hidden bg-gradient-to-br from-cupid-wine to-cupid-burgundy text-cupid-cream rounded-3xl p-4 shadow-md text-center space-y-2">
+          <div class="text-3xl">👑💖🎉</div>
+          <div class="text-base font-black">Вся витрина подарков твоя!</div>
+          <p class="text-xs text-cupid-cream/90">
+            Ты собрала все 5 сюрпризов! Нажми ниже, чтобы открыть финальное поздравление от Купидона.
+          </p>
+          <button type="button" id="openGrandCongratsFromShop" class="btn-gold w-full py-2.5 px-4 rounded-2xl text-xs font-black cursor-pointer">
+            Открыть поздравление ✨
+          </button>
+        </div>
+
         <div id="shopGrid" class="grid grid-cols-1 gap-2.5"></div>
       </section>
 
       <!-- ВКЛАДКА 3: МОИ ВЫБРАННЫЕ ПОДАРКИ И ОТПРАВКА В БОТ -->
       <section id="tab-bag" class="hidden space-y-3">
         <div class="bg-white border border-cupid-blush rounded-3xl p-4 shadow-sm">
-          <h2 class="text-lg font-black text-cupid-dark mb-1">🛍️ Твой список желаний</h2>
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <h2 class="text-lg font-black text-cupid-dark">🛍️ Твой список желаний</h2>
+            <button
+              type="button"
+              id="openGrandCongratsFromBag"
+              class="hidden px-2.5 py-1 rounded-xl bg-cupid-goldLight border border-cupid-gold text-[11px] font-black text-cupid-dark cursor-pointer"
+            >
+              👑 Поздравление
+            </button>
+          </div>
           <p class="text-xs text-cupid-burgundy/85 leading-relaxed mb-3">
             Все выбранные за очки подарки сохраняются здесь. Когда будешь готова — нажми кнопку ниже, чтобы отправить свой выбор Купидону!
           </p>
@@ -347,6 +403,56 @@
       >
         Отлично! 💖
       </button>
+    </div>
+  </div>
+
+  <!-- ==================== ТОРЖЕСТВЕННОЕ ПОЗДРАВЛЕНИЕ ПРИ ПОКУПКЕ ВСЕХ 5 ПОДАРКОВ ==================== -->
+  <div
+    id="grandCongratsModal"
+    class="hidden fixed inset-0 z-50 bg-cupid-dark/75 backdrop-blur-md flex items-center justify-center p-3.5 overflow-y-auto"
+  >
+    <div class="relative w-full max-w-[410px] bg-gradient-to-b from-white via-cupid-cream to-cupid-blushSoft border-2 border-cupid-gold rounded-3xl p-5 shadow-2xl text-center animate-pop overflow-hidden my-auto">
+      <div id="confettiLayer" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+
+      <div class="relative z-10 space-y-3">
+        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cupid-goldLight border border-cupid-gold text-[11px] font-black text-amber-900">
+          👑 АБСОЛЮТНАЯ ПОБЕДА В КВЕСТЕ
+        </div>
+
+        <div class="text-4xl animate-float">💘👑🎁</div>
+
+        <h2 class="text-xl sm:text-2xl font-black text-cupid-dark leading-tight">
+          Поздравляю, ты собрала ВСЕ подарки!
+        </h2>
+
+        <p class="text-xs text-cupid-burgundy/90 leading-relaxed">
+          Ты прошла все 4 дня приключений, справилась со всеми испытаниями Купидона и открыла каждый сюрприз на витрине! Спасибо за твою улыбку, азарт и тепло — ты самая лучшая 💖
+        </p>
+
+        <div class="p-3 rounded-2xl bg-white/90 border border-cupid-blush text-left space-y-1.5 shadow-sm">
+          <div class="text-[11px] font-black uppercase tracking-wider text-cupid-burgundy/75 text-center mb-1">
+            Твоя полная коллекция сюрпризов (5/5)
+          </div>
+          <div id="grandCongratsGiftsList" class="space-y-1"></div>
+        </div>
+
+        <div class="space-y-2 pt-1">
+          <button
+            type="button"
+            id="grandSendToBotBtn"
+            class="btn-primary w-full py-3.5 px-4 rounded-2xl font-extrabold text-sm cursor-pointer"
+          >
+            💌 Отправить все 5 подарков в бот
+          </button>
+          <button
+            type="button"
+            id="closeGrandCongratsBtn"
+            class="btn-soft w-full py-2.5 px-4 rounded-2xl font-extrabold text-xs cursor-pointer"
+          >
+            Сохранить на память ✨
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -542,6 +648,7 @@
       selectedGifts: [],
       unlockedDays: UNLOCKED_DAY_LIMIT,
       alchemyDiscovered: ['love', 'choco', 'rose', 'cloud'],
+      grandCongratsSeen: false,
     };
 
     let state = loadState();
@@ -555,6 +662,10 @@
         } catch (e) {}
       }
       activeGameCleanup = null;
+    }
+
+    function hasBoughtAllGifts() {
+      return GIFT_CATALOG.every((gift) => state.selectedGifts.some((sg) => sg.id === gift.id));
     }
 
     function getEffectiveUnlockedDays() {
@@ -584,6 +695,7 @@
         selectedGifts: Array.isArray(rawObj.selectedGifts) ? rawObj.selectedGifts : [],
         unlockedDays: unlocked,
         alchemyDiscovered: discovered,
+        grandCongratsSeen: Boolean(rawObj.grandCongratsSeen),
       };
     }
 
@@ -657,6 +769,14 @@
       return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     }
 
+    function getDay4SharedEarned() {
+      const today = getTodayKey();
+      const poolVal = Number(state.dailyEarned[`${today}_day4_shared_pool`] || 0);
+      const legacyAlchemy = Number(state.dailyEarned[`${today}_love_alchemy`] || 0);
+      const legacyDash = Number(state.dailyEarned[`${today}_cupid_dash`] || 0);
+      return Math.max(poolVal, legacyAlchemy, legacyDash);
+    }
+
     function getDailyEarnedFor(gameId) {
       const key = `${getTodayKey()}_${gameId}`;
       return Number(state.dailyEarned[key] || 0);
@@ -682,6 +802,43 @@
       return granted;
     }
 
+    function launchConfettiBurst() {
+      const layer = document.getElementById('confettiLayer');
+      if (!layer) return;
+      layer.innerHTML = '';
+      const emojis = ['💖', '✨', '👑', '💘', '🌸', '🎉', '💝'];
+      for (let i = 0; i < 26; i++) {
+        const span = document.createElement('span');
+        span.className = 'confetti-piece';
+        span.textContent = emojis[i % emojis.length];
+        span.style.left = `${Math.random() * 94}%`;
+        span.style.fontSize = `${14 + Math.round(Math.random() * 10)}px`;
+        span.style.animationDuration = `${2.2 + Math.random() * 1.8}s`;
+        span.style.animationDelay = `${Math.random() * 0.6}s`;
+        layer.appendChild(span);
+      }
+    }
+
+    function openGrandCongratsModal() {
+      const modal = document.getElementById('grandCongratsModal');
+      const listEl = document.getElementById('grandCongratsGiftsList');
+      if (!modal || !listEl) return;
+
+      listEl.innerHTML = GIFT_CATALOG.map(
+        (g) => `
+          <div class="flex items-center justify-between text-xs font-extrabold text-cupid-dark px-2 py-1 rounded-xl bg-cupid-blushSoft/60">
+            <span>${g.emoji} ${g.title}</span>
+            <span class="text-emerald-700">Открыто ✅</span>
+          </div>
+        `
+      ).join('');
+
+      state.grandCongratsSeen = true;
+      saveState();
+      launchConfettiBurst();
+      modal.classList.remove('hidden');
+    }
+
     function renderAll() {
       document.getElementById('balanceVal').textContent = String(state.balance);
       document.getElementById('shopBalanceEcho').textContent = String(state.balance);
@@ -690,6 +847,14 @@
 
       const introDone = state.completedOneTime.includes('intro_quiz');
       document.getElementById('unlockedDaysStat').textContent = introDone ? 'Получен ✅' : 'Доступен';
+
+      const allBought = hasBoughtAllGifts();
+      const bDays = document.getElementById('allGiftsBannerDays');
+      const bShop = document.getElementById('allGiftsBannerShop');
+      const bBag = document.getElementById('openGrandCongratsFromBag');
+      if (bDays) bDays.classList.toggle('hidden', !allBought);
+      if (bShop) bShop.classList.toggle('hidden', !allBought);
+      if (bBag) bBag.classList.toggle('hidden', !allBought);
 
       renderDailyCheckin();
       renderDaysList();
@@ -851,7 +1016,17 @@
             state.selectedGifts.push({ id: gift.id, title: gift.title, emoji: gift.emoji, price: gift.price });
             saveState();
             renderAll();
-            showGiftPopup(gift.emoji, 'Подарок добавлен!', `«${gift.title}» теперь в твоём списке желаний. Не забудь отправить список в бот во вкладке «Открытые»!`);
+
+            if (hasBoughtAllGifts()) {
+              openGrandCongratsModal();
+            } else {
+              const leftCount = GIFT_CATALOG.length - state.selectedGifts.length;
+              showGiftPopup(
+                gift.emoji,
+                'Подарок добавлен!',
+                `«${gift.title}» теперь в твоём списке желаний! Осталось открыть подарков на витрине: ${leftCount}.`
+              );
+            }
           });
         }
         grid.appendChild(card);
@@ -936,6 +1111,32 @@
         'Прогресс восстановлен!',
         'Тебе возвращены 395 ✨, «Конструктор «Зверьки»» и «Сладкий подарок». Промокод СЮРПРИЗ можно активировать отдельно!'
       );
+    }
+
+    function sendGiftsToBot() {
+      const banner = document.getElementById('botConfirmBanner');
+      if (!state.selectedGifts.length) {
+        if (banner) {
+          banner.textContent = 'Сначала выбери хотя бы один подарок во вкладке «Подарки» ✨';
+          banner.classList.remove('hidden');
+        }
+        return;
+      }
+      const payload = JSON.stringify({
+        type: 'cupid_advent_gifts',
+        all_gifts_unlocked: hasBoughtAllGifts(),
+        balance: state.balance,
+        gifts: state.selectedGifts,
+      });
+      try {
+        if (tg && typeof tg.sendData === 'function') {
+          tg.sendData(payload);
+        }
+      } catch (e) {}
+      if (banner) {
+        banner.textContent = `💌 Список из ${state.selectedGifts.length} подарков отправлен в бот Купидона!`;
+        banner.classList.remove('hidden');
+      }
     }
 
     function initTabsAndPromo() {
@@ -1738,30 +1939,18 @@
       document.getElementById('giftModal').classList.add('hidden');
     });
 
-    document.getElementById('sendAllToBotBtn').addEventListener('click', () => {
-      const banner = document.getElementById('botConfirmBanner');
-      if (!state.selectedGifts.length) {
-        if (banner) {
-          banner.textContent = 'Сначала выбери хотя бы один подарок во вкладке «Подарки» ✨';
-          banner.classList.remove('hidden');
-        }
-        return;
-      }
-      const payload = JSON.stringify({
-        type: 'cupid_advent_gifts',
-        balance: state.balance,
-        gifts: state.selectedGifts,
-      });
-      try {
-        if (tg && typeof tg.sendData === 'function') {
-          tg.sendData(payload);
-        }
-      } catch (e) {}
-      if (banner) {
-        banner.textContent = `💌 Список из ${state.selectedGifts.length} подарков отправлен в бот Купидона!`;
-        banner.classList.remove('hidden');
-      }
+    document.getElementById('sendAllToBotBtn').addEventListener('click', sendGiftsToBot);
+    document.getElementById('grandSendToBotBtn').addEventListener('click', () => {
+      document.getElementById('grandCongratsModal').classList.add('hidden');
+      sendGiftsToBot();
     });
+    document.getElementById('closeGrandCongratsBtn').addEventListener('click', () => {
+      document.getElementById('grandCongratsModal').classList.add('hidden');
+    });
+
+    document.getElementById('openGrandCongratsFromDays').addEventListener('click', openGrandCongratsModal);
+    document.getElementById('openGrandCongratsFromShop').addEventListener('click', openGrandCongratsModal);
+    document.getElementById('openGrandCongratsFromBag').addEventListener('click', openGrandCongratsModal);
 
     initTabsAndPromo();
     renderAll();
