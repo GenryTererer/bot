@@ -370,7 +370,7 @@
       'СЮРПРИЗ': 25,
       'ФИНАЛ': 20,
     };
-    const UNLOCKED_DAY_LIMIT = 3; // По умолчанию открыты Дни 1–3; промокод ФИНАЛ или значение 4 открывает День 4
+    const UNLOCKED_DAY_LIMIT = 3;
 
     const QUEST_DAYS = [
       {
@@ -445,23 +445,23 @@
       },
       {
         day: 4,
-        id: 'stack5_tower',
+        id: 'sorter_rush',
         badge: 'День 4 • Финал • Игра 1/2',
-        title: 'Башня подарков: 5 этажей',
-        sub: 'Поднимись на 5 этажей с 3 жизнями: лови подарки, обходи ложные коробки и забирай до 100 ✨ в день.',
+        title: 'Конвейер посылок Купидона',
+        sub: 'Лови подарки и сердечки на скорости, собирай комбо и обходи колючки (до 100 ✨ в день).',
         reward: 100,
         oneTimeOnly: false,
-        type: 'stack5',
+        type: 'sorter_rush',
       },
       {
         day: 4,
-        id: 'route5_delivery',
+        id: 'arrow_aim',
         badge: 'День 4 • Финал • Игра 2/2',
-        title: 'Доставка по 5 станциям',
-        sub: 'Пройди 5 этапов доставки от ленточки до финального сундука и заработай до 100 ✨ в день.',
+        title: 'Охота за сердцами Амура',
+        sub: 'Попадай по движущимся целям на арене, держи серию и зарабатывай до 100 ✨ в день.',
         reward: 100,
         oneTimeOnly: false,
-        type: 'route5',
+        type: 'arrow_aim',
       },
     ];
 
@@ -520,8 +520,8 @@
         correct: 0,
       },
       {
-        q: '3. Сколько этажей в финальной Башне подарков Купидона?',
-        opts: ['Ровно 5 этажей 🏆', 'Только один этаж', 'Сто этажей'],
+        q: '3. Как лучше всего проходить финальные игры 4-го дня?',
+        opts: ['Ловить подарки и держать комбо 🎯', 'Кликать куда попало', 'Пропустить финал'],
         correct: 0,
       },
       {
@@ -544,6 +544,16 @@
 
     let state = loadState();
     let activeChallenge = null;
+    let activeGameCleanup = null;
+
+    function runGameCleanup() {
+      if (typeof activeGameCleanup === 'function') {
+        try {
+          activeGameCleanup();
+        } catch (e) {}
+      }
+      activeGameCleanup = null;
+    }
 
     function getEffectiveUnlockedDays() {
       const fromState = Number(state.unlockedDays || 0);
@@ -997,7 +1007,7 @@
             showGiftPopup(
               '🏆',
               '4-й день открыт и +20 ✨!',
-              'Промокод «ФИНАЛ» зачислил +20 ✨ и открыл все задания 4-го дня: финальный тест и две масштабные игры!'
+              'Промокод «ФИНАЛ» зачислил +20 ✨ и открыл все задания 4-го дня: финальный тест и две новые игры!'
             );
           } else {
             if (feedback) {
@@ -1019,12 +1029,14 @@
     }
 
     function closeChallengeModal() {
+      runGameCleanup();
       activeChallenge = null;
       const modal = document.getElementById('challengeModal');
       if (modal) modal.classList.add('hidden');
     }
 
     function openChallenge(item) {
+      runGameCleanup();
       activeChallenge = item;
       const modal = document.getElementById('challengeModal');
       if (!modal) return;
@@ -1036,10 +1048,10 @@
 
       if (item.type === 'day4_quiz') {
         renderDay4Quiz(body, item);
-      } else if (item.type === 'stack5') {
-        renderStack5Game(body, item);
-      } else if (item.type === 'route5') {
-        renderRoute5Game(body, item);
+      } else if (item.type === 'sorter_rush') {
+        renderSorterRushGame(body, item);
+      } else if (item.type === 'arrow_aim') {
+        renderArrowAimGame(body, item);
       } else {
         body.innerHTML = `
           <div class="p-4 rounded-2xl bg-cupid-blushSoft/70 border border-cupid-blush text-xs font-bold text-cupid-dark space-y-3">
@@ -1135,251 +1147,343 @@
       drawQuestion();
     }
 
-    function renderStack5Game(container, item) {
-      const maxFloors = 5;
-      let floor = 1;
-      let lives = 3;
-      let sessionStars = 0;
-      let pos = 1;
-      let kind = 'normal';
-      let finished = false;
+    // Игра 4-го дня №1: «Конвейер посылок Купидона» (живой поток элементов на 25 сек, комбо, ловушки, до 100 ✨)
+    function renderSorterRushGame(container, item) {
       const cap = getGameCap(item);
+      let timeLeft = 25;
+      let combo = 0;
+      let earnedInRun = 0;
+      let running = false;
+      let lanes = [];
+      let nextId = 1;
+      let tickTimer = null;
+      let spawnTimer = null;
 
-      function rollNextDrop() {
-        pos = Math.floor(Math.random() * 3);
-        const r = Math.random();
-        if (r < 0.22) kind = 'trap';
-        else if (r < 0.48) kind = 'gold';
-        else kind = 'normal';
+      function stopTimers() {
+        if (tickTimer) {
+          clearInterval(tickTimer);
+          tickTimer = null;
+        }
+        if (spawnTimer) {
+          clearInterval(spawnTimer);
+          spawnTimer = null;
+        }
       }
 
-      rollNextDrop();
+      activeGameCleanup = stopTimers;
 
-      function draw() {
+      function spawnItem() {
+        if (!running) return;
+        const lane = Math.floor(Math.random() * 3);
+        const roll = Math.random();
+        const kind = roll < 0.24 ? 'bomb' : roll < 0.55 ? 'gold' : 'gift';
+        lanes.push({
+          id: nextId++,
+          lane,
+          y: 0, // 0..100%
+          kind,
+          speed: 7 + Math.random() * 4.5,
+        });
+      }
+
+      function renderShell() {
         const earnedToday = getDailyEarnedFor(item.id);
-        const dropMeta =
-          kind === 'gold'
-            ? { icon: '👑🎁', label: 'Золотая коробка (+20 ✨ за этаж)' }
-            : kind === 'trap'
-            ? { icon: '💣📦', label: 'Ложная коробка — уходи со строки!' }
-            : { icon: '🎁', label: 'Посылка Купидона (+12 ✨ за этаж)' };
-
         container.innerHTML = `
           <div class="space-y-3">
             <div class="flex items-center justify-between text-xs font-black text-cupid-dark bg-cupid-blushSoft/70 p-2.5 rounded-2xl border border-cupid-blush">
-              <span>Этаж: ${Math.min(floor, maxFloors)}/${maxFloors}</span>
-              <span>Жизни: ${'❤️'.repeat(Math.max(0, lives)) || '💔'}</span>
-              <span>Сегодня: ${earnedToday}/${cap} ✨</span>
+              <span>⏱️ <span id="rushTime">${timeLeft}</span>с</span>
+              <span>🔥 Комбо: x<span id="rushCombo">${combo + 1}</span></span>
+              <span>Сегодня: <span id="rushToday">${earnedToday}</span>/${cap} ✨</span>
             </div>
 
-            <div class="p-3 rounded-2xl bg-cupid-cream border border-cupid-blush text-center space-y-2">
-              <div class="text-[11px] font-extrabold text-cupid-burgundy">${dropMeta.label}</div>
-              <div class="grid grid-cols-3 gap-2 py-2">
-                ${[0, 1, 2]
-                  .map(
-                    (col) => `
-                  <div class="h-14 rounded-2xl border flex items-center justify-center text-2xl font-black ${
-                    !finished && pos === col
-                      ? kind === 'trap'
-                        ? 'bg-rose-100 border-rose-400 scale-105'
-                        : kind === 'gold'
-                        ? 'bg-amber-100 border-cupid-gold scale-105'
-                        : 'bg-cupid-blush border-cupid-burgundy scale-105'
-                      : 'bg-white border-cupid-blush/70 opacity-60'
-                  }">
-                    ${!finished && pos === col ? dropMeta.icon : col + 1}
-                  </div>
-                `
-                  )
-                  .join('')}
-              </div>
+            <div class="text-[11px] font-bold text-cupid-burgundy/85 text-center">
+              Тапай по 🎁 и 👑💖 до того как упадут! Не трогай 💣
+            </div>
 
-              ${
-                !finished
-                  ? `
-                  <div class="text-[11px] font-bold text-cupid-burgundy/80">
-                    Выбери колонку для приёма посылки или уклонения:
-                  </div>
-                  <div class="grid grid-cols-3 gap-2 pt-1">
-                    ${[0, 1, 2]
-                      .map(
-                        (col) => `
-                      <button type="button" data-col="${col}" class="pick-col btn-soft py-2.5 rounded-xl text-xs font-black cursor-pointer">
-                        Колонка ${col + 1}
-                      </button>
-                    `
-                      )
-                      .join('')}
-                  </div>
-                `
-                  : `
-                  <div class="p-3 rounded-xl bg-white border border-cupid-blush space-y-1.5">
-                    <div class="text-sm font-black text-cupid-dark">
-                      ${lives > 0 ? '🏆 Все 5 этажей башни покорены!' : 'Забег завершён'}
-                    </div>
-                    <div class="text-xs font-extrabold text-cupid-burgundy">
-                      Заработано за забег: +${sessionStars} ✨
-                    </div>
-                    <button type="button" id="restartStack5Btn" class="btn-primary w-full mt-2 py-2.5 px-4 rounded-xl text-xs font-extrabold cursor-pointer">
-                      Сыграть ещё раз ✨
-                    </button>
-                  </div>
-                `
-              }
+            <div id="rushArena" class="relative h-64 rounded-2xl bg-gradient-to-b from-cupid-cream to-cupid-blushSoft/70 border border-cupid-blush overflow-hidden grid grid-cols-3">
+              <div class="border-r border-cupid-blush/50 h-full"></div>
+              <div class="border-r border-cupid-blush/50 h-full"></div>
+              <div class="h-full"></div>
+              <div id="rushEntities" class="absolute inset-0"></div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2">
+              <div class="text-xs font-extrabold text-cupid-burgundy">
+                За заход: +<span id="rushEarned">${earnedInRun}</span> ✨
+              </div>
+              <button type="button" id="rushToggleBtn" class="btn-primary px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer">
+                ${running ? 'Пауза' : timeLeft <= 0 ? 'Сыграть снова ✨' : 'Старт 🚀'}
+              </button>
             </div>
           </div>
         `;
 
-        if (!finished) {
-          container.querySelectorAll('.pick-col').forEach((btn) => {
-            btn.addEventListener('click', () => {
-              const chosen = Number(btn.getAttribute('data-col'));
-              if (kind === 'trap') {
-                if (chosen === pos) {
-                  lives -= 1;
-                } else {
-                  const pts = addDailyGameStars(item.id, cap, 10 + floor * 2);
-                  sessionStars += pts;
-                }
-              } else {
-                if (chosen === pos) {
-                  const basePts = kind === 'gold' ? 20 : 12;
-                  const pts = addDailyGameStars(item.id, cap, basePts + floor * 2);
-                  sessionStars += pts;
-                } else {
-                  lives -= 1;
-                }
+        const toggleBtn = document.getElementById('rushToggleBtn');
+        if (toggleBtn) {
+          toggleBtn.addEventListener('click', () => {
+            if (!running) {
+              if (timeLeft <= 0) {
+                timeLeft = 25;
+                combo = 0;
+                earnedInRun = 0;
+                lanes = [];
               }
-
-              if (lives <= 0) {
-                finished = true;
-              } else if (floor >= maxFloors) {
-                const bonus = addDailyGameStars(item.id, cap, 15);
-                sessionStars += bonus;
-                finished = true;
-              } else {
-                floor += 1;
-                rollNextDrop();
-              }
-              draw();
-            });
+              startLoop();
+            } else {
+              stopTimers();
+              running = false;
+              renderShell();
+            }
           });
+        }
+      }
+
+      function paintEntities() {
+        const box = document.getElementById('rushEntities');
+        if (!box) return;
+        box.innerHTML = '';
+
+        lanes.forEach((ent) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          const leftPct = ent.lane * 33.333 + 16.666;
+          btn.style.left = `${leftPct}%`;
+          btn.style.top = `${Math.min(86, ent.y)}%`;
+          btn.style.transform = 'translate(-50%, -50%)';
+          btn.className =
+            'absolute w-12 h-12 rounded-2xl shadow-md border flex items-center justify-center text-xl font-black transition-transform active:scale-90 cursor-pointer ' +
+            (ent.kind === 'bomb'
+              ? 'bg-rose-100 border-rose-400'
+              : ent.kind === 'gold'
+              ? 'bg-amber-100 border-cupid-gold'
+              : 'bg-white border-cupid-blush');
+          btn.textContent = ent.kind === 'bomb' ? '💣' : ent.kind === 'gold' ? '👑💖' : '🎁';
+
+          btn.addEventListener('click', () => {
+            if (!running) return;
+            lanes = lanes.filter((x) => x.id !== ent.id);
+            if (ent.kind === 'bomb') {
+              combo = 0;
+            } else {
+              combo += 1;
+              const base = ent.kind === 'gold' ? 8 : 5;
+              const bonus = Math.min(6, Math.floor(combo / 3) * 2);
+              const added = addDailyGameStars(item.id, cap, base + bonus);
+              earnedInRun += added;
+            }
+            updateHudOnly();
+            paintEntities();
+          });
+
+          box.appendChild(btn);
+        });
+      }
+
+      function updateHudOnly() {
+        const tEl = document.getElementById('rushTime');
+        const cEl = document.getElementById('rushCombo');
+        const eEl = document.getElementById('rushEarned');
+        const dEl = document.getElementById('rushToday');
+        if (tEl) tEl.textContent = String(timeLeft);
+        if (cEl) cEl.textContent = String(combo + 1);
+        if (eEl) eEl.textContent = String(earnedInRun);
+        if (dEl) dEl.textContent = String(getDailyEarnedFor(item.id));
+      }
+
+      function startLoop() {
+        stopTimers();
+        running = true;
+        renderShell();
+        paintEntities();
+        spawnItem();
+
+        spawnTimer = setInterval(spawnItem, 780);
+        tickTimer = setInterval(() => {
+          timeLeft -= 0.25;
+          lanes.forEach((ent) => {
+            ent.y += ent.speed * 0.42;
+          });
+          lanes = lanes.filter((ent) => {
+            if (ent.y >= 96) {
+              if (ent.kind !== 'bomb') combo = 0;
+              return false;
+            }
+            return true;
+          });
+          if (timeLeft <= 0) {
+            timeLeft = 0;
+            running = false;
+            stopTimers();
+            renderShell();
+            return;
+          }
+          updateHudOnly();
+          paintEntities();
+        }, 250);
+      }
+
+      renderShell();
+    }
+
+    // Игра 4-го дня №2: «Охота за сердцами Амура» (движущиеся цели по арене, точность и серия, до 100 ✨)
+    function renderArrowAimGame(container, item) {
+      const cap = getGameCap(item);
+      let shotsLeft = 14;
+      let streak = 0;
+      let earnedInGame = 0;
+      let targets = [];
+      let moveTimer = null;
+      let nextTargetId = 1;
+
+      function stopMove() {
+        if (moveTimer) {
+          clearInterval(moveTimer);
+          moveTimer = null;
+        }
+      }
+
+      activeGameCleanup = stopMove;
+
+      function initTargets() {
+        targets = [0, 1, 2, 3].map((i) => ({
+          id: nextTargetId++,
+          x: 18 + i * 21,
+          y: 22 + (i % 2) * 44,
+          vx: (i % 2 === 0 ? 1 : -1) * (2.6 + Math.random() * 1.6),
+          vy: (i < 2 ? 1 : -1) * (1.8 + Math.random() * 1.4),
+          isDecoy: i === 3,
+        }));
+      }
+
+      function stepTargets() {
+        targets.forEach((t) => {
+          t.x += t.vx;
+          t.y += t.vy;
+          if (t.x < 14 || t.x > 86) t.vx *= -1;
+          if (t.y < 16 || t.y > 84) t.vy *= -1;
+          t.x = Math.max(14, Math.min(86, t.x));
+          t.y = Math.max(16, Math.min(84, t.y));
+        });
+        drawTargets();
+      }
+
+      function drawTargets() {
+        const arena = document.getElementById('aimArena');
+        if (!arena) return;
+        arena.innerHTML = '';
+
+        targets.forEach((t) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.style.left = `${t.x}%`;
+          btn.style.top = `${t.y}%`;
+          btn.style.transform = 'translate(-50%, -50%)';
+          btn.className =
+            'absolute w-12 h-12 rounded-full border shadow-md flex items-center justify-center text-xl font-black transition-transform active:scale-75 cursor-pointer ' +
+            (t.isDecoy
+              ? 'bg-slate-100 border-slate-300'
+              : 'bg-gradient-to-br from-cupid-blush to-white border-cupid-burgundy');
+          btn.textContent = t.isDecoy ? '🌩️' : '💘';
+
+          btn.addEventListener('click', () => {
+            if (shotsLeft <= 0) return;
+            shotsLeft -= 1;
+
+            if (t.isDecoy) {
+              streak = 0;
+            } else {
+              streak += 1;
+              const pts = 8 + Math.min(8, streak * 2);
+              const added = addDailyGameStars(item.id, cap, pts);
+              earnedInGame += added;
+            }
+
+            t.x = 16 + Math.random() * 68;
+            t.y = 18 + Math.random() * 64;
+            t.isDecoy = Math.random() < 0.28;
+
+            if (shotsLeft <= 0) {
+              stopMove();
+              renderBoard();
+            } else {
+              updateAimHud();
+              drawTargets();
+            }
+          });
+
+          arena.appendChild(btn);
+        });
+      }
+
+      function updateAimHud() {
+        const sEl = document.getElementById('aimShots');
+        const stEl = document.getElementById('aimStreak');
+        const eEl = document.getElementById('aimEarned');
+        const dEl = document.getElementById('aimToday');
+        if (sEl) sEl.textContent = String(shotsLeft);
+        if (stEl) stEl.textContent = String(streak);
+        if (eEl) eEl.textContent = String(earnedInGame);
+        if (dEl) dEl.textContent = String(getDailyEarnedFor(item.id));
+      }
+
+      function renderBoard() {
+        const earnedToday = getDailyEarnedFor(item.id);
+        container.innerHTML = `
+          <div class="space-y-3">
+            <div class="flex items-center justify-between text-xs font-black text-cupid-dark bg-cupid-blushSoft/70 p-2.5 rounded-2xl border border-cupid-blush">
+              <span>🎯 Выстрелов: <span id="aimShots">${shotsLeft}</span></span>
+              <span>✨ Серия: <span id="aimStreak">${streak}</span></span>
+              <span>Сегодня: <span id="aimToday">${earnedToday}</span>/${cap} ✨</span>
+            </div>
+
+            <div class="text-[11px] font-bold text-cupid-burgundy/85 text-center">
+              Попадай по летящим сердечкам 💘 и обходи тучи 🌩️!
+            </div>
+
+            ${
+              shotsLeft > 0
+                ? `<div id="aimArena" class="relative h-64 rounded-2xl bg-gradient-to-br from-cupid-cream via-white to-cupid-blushSoft border border-cupid-blush overflow-hidden"></div>`
+                : `
+                <div class="p-4 rounded-2xl bg-cupid-blushSoft border border-cupid-blush text-center space-y-2">
+                  <div class="text-3xl">🏹</div>
+                  <div class="text-base font-black text-cupid-dark">Раунд окончен!</div>
+                  <div class="text-xs font-extrabold text-cupid-burgundy">
+                    Заработано за раунд: +${earnedInGame} ✨
+                  </div>
+                  <button type="button" id="restartAimBtn" class="btn-primary w-full mt-2 py-2.5 px-4 rounded-xl text-xs font-extrabold cursor-pointer">
+                    Новый раунд ✨
+                  </button>
+                </div>
+              `
+            }
+          </div>
+        `;
+
+        if (shotsLeft > 0) {
+          drawTargets();
         } else {
-          const restartBtn = document.getElementById('restartStack5Btn');
-          if (restartBtn) {
-            restartBtn.addEventListener('click', () => renderStack5Game(container, item));
+          const rBtn = document.getElementById('restartAimBtn');
+          if (rBtn) {
+            rBtn.addEventListener('click', () => {
+              shotsLeft = 14;
+              streak = 0;
+              earnedInGame = 0;
+              initTargets();
+              renderBoard();
+              startAimLoop();
+            });
           }
         }
       }
 
-      draw();
-    }
-
-    function renderRoute5Game(container, item) {
-      const stations = [
-        {
-          title: 'Станция 1/5 • Упаковка',
-          task: 'Выбери надёжную ленту для посылки:',
-          options: ['Атласная лента Купидона (+16 ✨)', 'Рваная нитка', 'Мокрая бумага'],
-          goodIndex: 0,
-          reward: 16,
-        },
-        {
-          title: 'Станция 2/5 • Сортировка',
-          task: 'Какой подарок кладём первым в коробку?',
-          options: ['Пустой пакет', 'Сладкий сюрприз и записку (+18 ✨)', 'Камень'],
-          goodIndex: 1,
-          reward: 18,
-        },
-        {
-          title: 'Станция 3/5 • Маршрут',
-          task: 'Какой путь короче без пробок?',
-          options: ['По проспекту Любви (+20 ✨)', 'Через болото', 'По кругу 5 раз'],
-          goodIndex: 0,
-          reward: 20,
-        },
-        {
-          title: 'Станция 4/5 • Погода',
-          task: 'Начался лёгкий дождик — как защитить коробку?',
-          options: ['Оставить под дождём', 'Укрыть золотым зонтом (+22 ✨)', 'Открыть крышку'],
-          goodIndex: 1,
-          reward: 22,
-        },
-        {
-          title: 'Станция 5/5 • Вручение',
-          task: 'Посылка у двери! Что сказать при вручении?',
-          options: ['«С любовью от Купидона!» (+24 ✨)', '«Не туда»', 'Молча убежать'],
-          goodIndex: 0,
-          reward: 24,
-        },
-      ];
-
-      let idx = 0;
-      let earnedInRoute = 0;
-      const cap = getGameCap(item);
-
-      function renderStep() {
-        const earnedToday = getDailyEarnedFor(item.id);
-        if (idx >= stations.length) {
-          container.innerHTML = `
-            <div class="p-4 rounded-2xl bg-cupid-blushSoft border border-cupid-blush text-center space-y-2">
-              <div class="text-3xl">💌</div>
-              <div class="text-base font-black text-cupid-dark">Все 5 станций пройдены!</div>
-              <div class="text-xs font-extrabold text-cupid-burgundy">
-                Заработано за маршрут: +${earnedInRoute} ✨ (Сегодня: ${earnedToday}/${cap} ✨)
-              </div>
-              <button type="button" id="repeatRouteBtn" class="btn-primary w-full mt-2 py-2.5 px-4 rounded-xl text-xs font-extrabold cursor-pointer">
-                Пройти маршрут заново ✨
-              </button>
-            </div>
-          `;
-          document.getElementById('repeatRouteBtn').addEventListener('click', () => {
-            idx = 0;
-            earnedInRoute = 0;
-            renderStep();
-          });
-          return;
-        }
-
-        const st = stations[idx];
-        container.innerHTML = `
-          <div class="space-y-3">
-            <div class="flex items-center justify-between text-xs font-black text-cupid-dark bg-cupid-blushSoft/70 p-2.5 rounded-2xl border border-cupid-blush">
-              <span>${st.title}</span>
-              <span>Сегодня: ${earnedToday}/${cap} ✨</span>
-            </div>
-            <div class="text-sm font-black text-cupid-dark">${st.task}</div>
-            <div class="space-y-2">
-              ${st.options
-                .map(
-                  (opt, oIdx) => `
-                  <button
-                    type="button"
-                    data-o="${oIdx}"
-                    class="route-opt w-full text-left px-3.5 py-2.5 rounded-2xl bg-cupid-blushSoft/80 hover:bg-cupid-blush border border-cupid-blush text-xs font-extrabold text-cupid-dark transition cursor-pointer"
-                  >
-                    ${opt}
-                  </button>
-                `
-                )
-                .join('')}
-            </div>
-          </div>
-        `;
-
-        container.querySelectorAll('.route-opt').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            const chosen = Number(btn.getAttribute('data-o'));
-            const pts = chosen === st.goodIndex ? st.reward : Math.max(5, Math.floor(st.reward / 2));
-            const added = addDailyGameStars(item.id, cap, pts);
-            earnedInRoute += added;
-            idx += 1;
-            renderStep();
-          });
-        });
+      function startAimLoop() {
+        stopMove();
+        moveTimer = setInterval(stepTargets, 65);
       }
 
-      renderStep();
+      initTargets();
+      renderBoard();
+      startAimLoop();
     }
 
     document.getElementById('closeChallengeBtn').addEventListener('click', closeChallengeModal);
