@@ -565,7 +565,7 @@
         id: 'cupid_dash',
         badge: 'День 4 • Финал • Игра 2/2',
         title: 'Купидон Дэш (Geometry Dash)',
-        sub: 'Прыгай через колючки и воздушные барьеры, собирай кристаллы (до 50 ✨ в день).',
+        sub: 'Ритм-платформер в стиле Geometry Dash: прыгай через шипы, барьеры и орбы, получай ✨ за дистанцию (до 50 ✨ в день).',
         reward: DAILY_DAY4_GAME_CAP,
         oneTimeOnly: false,
         type: 'cupid_dash',
@@ -767,14 +767,6 @@
     function getTodayKey() {
       const now = new Date();
       return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-    }
-
-    function getDay4SharedEarned() {
-      const today = getTodayKey();
-      const poolVal = Number(state.dailyEarned[`${today}_day4_shared_pool`] || 0);
-      const legacyAlchemy = Number(state.dailyEarned[`${today}_love_alchemy`] || 0);
-      const legacyDash = Number(state.dailyEarned[`${today}_cupid_dash`] || 0);
-      return Math.max(poolVal, legacyAlchemy, legacyDash);
     }
 
     function getDailyEarnedFor(gameId) {
@@ -1545,18 +1537,23 @@
       renderAlchemy();
     }
 
-    // ==================== ИГРА 4-ГО ДНЯ №2: «КУПИДОН ДЭШ» (ЛИМИТ 50 ✨ В ДЕНЬ) ====================
+    // ==================== ИГРА 4-ГО ДНЯ №2: «КУПИДОН ДЭШ» (GEOMETRY DASH + ✨ ЗА ДИСТАНЦИЮ) ====================
     function renderCupidDashGame(container, item) {
       const cap = getGameCap(item);
+      const DISTANCE_STEP_METERS = 25;
+      const STARS_PER_STEP = 3;
+
       let animId = null;
       let isRunning = false;
       let isGameOver = false;
       let runStars = 0;
       let distance = 0;
+      let nextMilestone = DISTANCE_STEP_METERS;
+      let flashTimer = 0;
 
       const W = 380;
-      const H = 210;
-      const GROUND_Y = 172;
+      const H = 216;
+      const GROUND_Y = 176;
 
       const player = {
         x: 56,
@@ -1569,18 +1566,46 @@
 
       let spikes = [];
       let barriers = [];
-      let gems = [];
-      let spawnCooldown = 0;
+      let orbs = [];
+      let trail = [];
+      let particles = [];
+      let spawnCooldown = 36;
 
-      function stopLoop() {
+      function cleanupAll() {
         isRunning = false;
         if (animId) {
           cancelAnimationFrame(animId);
           animId = null;
         }
+        window.removeEventListener('keydown', handleKeyDown);
       }
 
-      activeGameCleanup = stopLoop;
+      function handleKeyDown(e) {
+        if (!activeChallenge || activeChallenge.id !== item.id) return;
+        if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+          e.preventDefault();
+          jumpOrOrb();
+        }
+      }
+
+      window.addEventListener('keydown', handleKeyDown);
+      activeGameCleanup = cleanupAll;
+
+      function spawnBurst(x, y, color, count) {
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const spd = 1.4 + Math.random() * 4.2;
+          particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * spd,
+            vy: Math.sin(angle) * spd - 1.2,
+            size: 3 + Math.random() * 4,
+            color,
+            life: 24 + Math.round(Math.random() * 14),
+          });
+        }
+      }
 
       function resetRun() {
         player.y = GROUND_Y - player.size;
@@ -1589,14 +1614,18 @@
         player.jumpsLeft = 2;
         spikes = [];
         barriers = [];
-        gems = [];
-        spawnCooldown = 42;
+        orbs = [];
+        trail = [];
+        particles = [];
+        spawnCooldown = 36;
         runStars = 0;
         distance = 0;
+        nextMilestone = DISTANCE_STEP_METERS;
+        flashTimer = 0;
         isGameOver = false;
       }
 
-      function jump() {
+      function jumpOrOrb() {
         if (isGameOver) {
           resetRun();
           startLoop();
@@ -1605,9 +1634,24 @@
         if (!isRunning) {
           startLoop();
         }
+
+        const pxCenter = player.x + player.size / 2;
+        const pyCenter = player.y + player.size / 2;
+        const nearOrb = orbs.find(
+          (o) => !o.used && Math.hypot(pxCenter - o.x, pyCenter - o.y) < player.size * 0.9 + o.r
+        );
+        if (nearOrb) {
+          nearOrb.used = true;
+          player.vy = -9.6;
+          player.jumpsLeft = 1;
+          spawnBurst(nearOrb.x, nearOrb.y, '#FFD166', 10);
+          return;
+        }
+
         if (player.jumpsLeft > 0) {
-          player.vy = player.jumpsLeft === 2 ? -8.5 : -7.6;
+          player.vy = player.jumpsLeft === 2 ? -8.7 : -7.9;
           player.jumpsLeft -= 1;
+          spawnBurst(player.x + player.size / 2, player.y + player.size, '#FADBE3', 6);
         }
       }
 
@@ -1616,12 +1660,12 @@
         container.innerHTML = `
           <div class="space-y-2.5">
             <div class="flex items-center justify-between text-xs font-black text-cupid-dark bg-cupid-blushSoft/70 p-2.5 rounded-2xl border border-cupid-blush">
-              <span>🚀 Дистанция: <span id="dashDist">0</span>м</span>
-              <span>✨ Забег: +<span id="dashRunStars">0</span></span>
+              <span>📏 Дистанция: <span id="dashDist">0</span>м</span>
+              <span>✨ За дистанцию: +<span id="dashRunStars">0</span></span>
               <span>Сегодня: <span id="dashToday">${earnedToday}</span>/${cap} ✨</span>
             </div>
 
-            <div class="rounded-2xl overflow-hidden border-2 border-cupid-burgundy/40 bg-cupid-dark shadow-inner">
+            <div class="rounded-2xl overflow-hidden border-2 border-cupid-burgundy/50 bg-cupid-dark shadow-inner">
               <canvas id="dashCanvas" width="${W}" height="${H}" class="w-full h-auto block cursor-pointer"></canvas>
             </div>
 
@@ -1630,7 +1674,7 @@
               id="dashJumpBtn"
               class="btn-primary w-full py-3 px-4 rounded-2xl text-sm font-extrabold cursor-pointer"
             >
-              ⬆️ Прыжок (шипы 1–3x + барьеры в воздухе)
+              ⬆️ Прыжок / Орб (+${STARS_PER_STEP} ✨ за каждые ${DISTANCE_STEP_METERS}м)
             </button>
           </div>
         `;
@@ -1640,78 +1684,77 @@
         if (canvas) {
           canvas.addEventListener('pointerdown', (e) => {
             e.preventDefault();
-            jump();
+            jumpOrOrb();
           });
         }
         if (jumpBtn) {
           jumpBtn.addEventListener('pointerdown', (e) => {
             e.preventDefault();
-            jump();
+            jumpOrOrb();
           });
         }
         drawFrame();
       }
 
-      function spawnWave(speed) {
-        const patternRoll = Math.random();
+      function spawnPattern(speed) {
+        const roll = Math.random();
 
-        if (distance > 25 && patternRoll < 0.34) {
-          const bW = 44;
+        if (distance > 18 && roll < 0.28) {
+          const orbX = W + 26;
+          const orbY = GROUND_Y - 68;
+          orbs.push({ x: orbX, y: orbY, r: 10, used: false });
+          spikes.push({ x: orbX + 24, w: 34, h: 22 });
+          spawnCooldown = Math.max(76, Math.round(108 - speed * 5 + Math.random() * 18));
+          return;
+        }
+
+        if (distance > 30 && roll >= 0.28 && roll < 0.56) {
+          const bW = 48;
           const bH = 20;
-          const bY = GROUND_Y - 52;
-          barriers.push({
-            x: W + 24,
-            y: bY,
-            w: bW,
-            h: bH,
-          });
-          gems.push({
-            x: W + 24 + bW / 2,
-            y: bY - 16,
-            r: 9,
-            taken: false,
-          });
-          if (distance > 75 && Math.random() < 0.45) {
-            spikes.push({
-              x: W + 24 + bW + 78,
-              w: 18,
-              h: 20,
-            });
+          const bY = GROUND_Y - 54;
+          barriers.push({ x: W + 24, y: bY, w: bW, h: bH });
+          if (distance > 70 && Math.random() < 0.5) {
+            spikes.push({ x: W + 24 + bW + 76, w: 17, h: 20 });
           }
-          spawnCooldown = Math.max(82, Math.round(118 - speed * 5.5 + Math.random() * 20));
+          spawnCooldown = Math.max(82, Math.round(114 - speed * 5 + Math.random() * 20));
           return;
         }
 
         let count = 1;
-        if (distance > 65 && patternRoll > 0.68) {
+        if (distance > 65 && roll > 0.76) {
           count = 3;
-        } else if (distance > 20 && patternRoll > 0.36) {
+        } else if (distance > 15 && roll > 0.54) {
           count = 2;
         }
         const singleW = 17;
-        const totalW = count * singleW;
-        const spH = count === 3 ? 21 : 22;
-
         spikes.push({
           x: W + 24,
-          w: totalW,
-          h: spH,
+          w: count * singleW,
+          h: count === 3 ? 21 : 22,
         });
-        gems.push({
-          x: W + 24 + totalW / 2,
-          y: GROUND_Y - spH - 36,
-          r: 9,
-          taken: false,
-        });
+        spawnCooldown = Math.max(74, Math.round(108 - speed * 5 + Math.random() * 20));
+      }
 
-        spawnCooldown = Math.max(76, Math.round(114 - speed * 5 + Math.random() * 22));
+      function awardDistanceMilestones() {
+        while (distance >= nextMilestone) {
+          const granted = addDailyGameStars(item.id, cap, STARS_PER_STEP);
+          runStars += granted;
+          nextMilestone += DISTANCE_STEP_METERS;
+          if (granted > 0) {
+            flashTimer = 14;
+            spawnBurst(player.x + player.size / 2, player.y + player.size / 2, '#FFD166', 10);
+          }
+        }
       }
 
       function updatePhysics() {
-        const speed = Math.min(5.4, 2.65 + distance * 0.0016);
-        distance += speed * 0.22;
+        const speed = Math.min(5.6, 2.85 + distance * 0.0018);
+        distance += speed * 0.25;
+        awardDistanceMilestones();
 
-        player.vy += 0.39;
+        if (flashTimer > 0) flashTimer -= 1;
+
+        player.vy += 0.42;
         player.y += player.vy;
 
         if (player.y >= GROUND_Y - player.size) {
@@ -1720,12 +1763,23 @@
           player.jumpsLeft = 2;
           player.rotation = Math.round(player.rotation / (Math.PI / 2)) * (Math.PI / 2);
         } else {
-          player.rotation += 0.095;
+          player.rotation += 0.11;
         }
+
+        trail.push({
+          x: player.x + player.size / 2,
+          y: player.y + player.size / 2,
+          alpha: 0.45,
+        });
+        if (trail.length > 10) trail.shift();
+        trail.forEach((t) => {
+          t.x -= speed;
+          t.alpha *= 0.88;
+        });
 
         spawnCooldown -= 1;
         if (spawnCooldown <= 0) {
-          spawnWave(speed);
+          spawnPattern(speed);
         }
 
         spikes.forEach((ob) => {
@@ -1734,25 +1788,21 @@
         barriers.forEach((br) => {
           br.x -= speed;
         });
-        gems.forEach((gm) => {
-          gm.x -= speed;
+        orbs.forEach((o) => {
+          o.x -= speed;
         });
 
         spikes = spikes.filter((ob) => ob.x + ob.w > -30);
         barriers = barriers.filter((br) => br.x + br.w > -30);
-        gems = gems.filter((gm) => gm.x + gm.r > -20 && !gm.taken);
+        orbs = orbs.filter((o) => o.x + o.r > -20 && !o.used);
 
-        const pxCenter = player.x + player.size / 2;
-        const pyCenter = player.y + player.size / 2;
-        gems.forEach((gm) => {
-          const dx = pxCenter - gm.x;
-          const dy = pyCenter - gm.y;
-          if (!gm.taken && Math.hypot(dx, dy) < player.size * 0.68 + gm.r) {
-            gm.taken = true;
-            const granted = addDailyGameStars(item.id, cap, 3);
-            runStars += granted;
-          }
+        particles.forEach((pt) => {
+          pt.x += pt.vx;
+          pt.y += pt.vy;
+          pt.vy += 0.16;
+          pt.life -= 1;
         });
+        particles = particles.filter((pt) => pt.life > 0);
 
         const hitPad = 5;
         const pLeft = player.x + hitPad;
@@ -1788,10 +1838,11 @@
         }
 
         if (isGameOver) {
-          stopLoop();
-          const distBonus = Math.min(10, Math.floor(distance / 35) * 2);
-          if (distBonus > 0) {
-            runStars += addDailyGameStars(item.id, cap, distBonus);
+          spawnBurst(player.x + player.size / 2, player.y + player.size / 2, '#FF4D79', 22);
+          isRunning = false;
+          if (animId) {
+            cancelAnimationFrame(animId);
+            animId = null;
           }
         }
       }
@@ -1802,14 +1853,24 @@
         const ctx = canvas.getContext('2d');
 
         const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
-        bgGrad.addColorStop(0, '#2A0813');
+        bgGrad.addColorStop(0, flashTimer > 0 ? '#4A0F24' : '#240610');
         bgGrad.addColorStop(1, '#5D1329');
         ctx.fillStyle = bgGrad;
         ctx.fillRect(0, 0, W, H);
 
-        ctx.strokeStyle = 'rgba(250, 219, 227, 0.08)';
+        const beatPhase = ((distance * 0.08) % 1);
+        ctx.strokeStyle = `rgba(255, 209, 102, ${0.06 + (1 - beatPhase) * 0.08})`;
+        ctx.lineWidth = 1.5;
+        for (let yLine = 28; yLine < GROUND_Y; yLine += 36) {
+          ctx.beginPath();
+          ctx.moveTo(0, yLine);
+          ctx.lineTo(W, yLine);
+          ctx.stroke();
+        }
+
+        ctx.strokeStyle = 'rgba(250, 219, 227, 0.09)';
         ctx.lineWidth = 1;
-        const offset = (distance * 2) % 28;
+        const offset = (distance * 2.2) % 28;
         for (let gx = -offset; gx < W; gx += 28) {
           ctx.beginPath();
           ctx.moveTo(gx, 0);
@@ -1817,33 +1878,45 @@
           ctx.stroke();
         }
 
-        ctx.fillStyle = '#1D050D';
+        ctx.fillStyle = '#19040B';
         ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
-        ctx.strokeStyle = '#FADBE3';
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#FFD166';
+        ctx.lineWidth = 2.5;
         ctx.beginPath();
         ctx.moveTo(0, GROUND_Y);
         ctx.lineTo(W, GROUND_Y);
         ctx.stroke();
 
-        gems.forEach((gm) => {
+        for (let mx = -((distance * 2.2) % 36); mx < W; mx += 36) {
+          ctx.fillStyle = 'rgba(250, 219, 227, 0.14)';
+          ctx.fillRect(mx, GROUND_Y + 8, 16, 4);
+        }
+
+        trail.forEach((t) => {
+          ctx.fillStyle = `rgba(250, 219, 227, ${t.alpha * 0.5})`;
+          ctx.fillRect(t.x - 8, t.y - 8, 16, 16);
+        });
+
+        orbs.forEach((o) => {
+          ctx.strokeStyle = '#FFD166';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(o.x, o.y, o.r, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.fillStyle = 'rgba(255, 209, 102, 0.25)';
+          ctx.fill();
           ctx.fillStyle = '#FFD166';
           ctx.beginPath();
-          ctx.arc(gm.x, gm.y, gm.r, 0, Math.PI * 2);
+          ctx.arc(o.x, o.y, 4, 0, Math.PI * 2);
           ctx.fill();
-          ctx.fillStyle = '#3E0D1C';
-          ctx.font = 'bold 11px Inter, sans-serif';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText('✨', gm.x, gm.y + 0.5);
         });
 
         barriers.forEach((br) => {
-          ctx.fillStyle = '#B51746';
+          ctx.fillStyle = '#A4133C';
           ctx.strokeStyle = '#FFD6E0';
-          ctx.lineWidth = 1.8;
+          ctx.lineWidth = 2;
           ctx.beginPath();
-          ctx.roundRect(br.x, br.y, br.w, br.h, 6);
+          ctx.roundRect(br.x, br.y, br.w, br.h, 5);
           ctx.fill();
           ctx.stroke();
 
@@ -1859,7 +1932,7 @@
           const singleW = ob.w / count;
           for (let s = 0; s < count; s++) {
             const sx = ob.x + s * singleW;
-            ctx.fillStyle = '#FF4D79';
+            ctx.fillStyle = '#FF3366';
             ctx.beginPath();
             ctx.moveTo(sx, GROUND_Y);
             ctx.lineTo(sx + singleW / 2, GROUND_Y - ob.h);
@@ -1867,44 +1940,55 @@
             ctx.closePath();
             ctx.fill();
             ctx.strokeStyle = '#FFF9F5';
-            ctx.lineWidth = 1.2;
+            ctx.lineWidth = 1.3;
             ctx.stroke();
           }
         });
 
-        ctx.save();
-        ctx.translate(player.x + player.size / 2, player.y + player.size / 2);
-        ctx.rotate(player.rotation);
-        ctx.fillStyle = '#FADBE3';
-        ctx.fillRect(-player.size / 2, -player.size / 2, player.size, player.size);
-        ctx.strokeStyle = '#CF8C25';
-        ctx.lineWidth = 2.5;
-        ctx.strokeRect(-player.size / 2, -player.size / 2, player.size, player.size);
-        ctx.font = '15px Inter, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('💘', 0, 1);
-        ctx.restore();
+        particles.forEach((pt) => {
+          ctx.globalAlpha = Math.max(0, Math.min(1, pt.life / 24));
+          ctx.fillStyle = pt.color;
+          ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
+        });
+        ctx.globalAlpha = 1;
+
+        if (!isGameOver) {
+          ctx.save();
+          ctx.translate(player.x + player.size / 2, player.y + player.size / 2);
+          ctx.rotate(player.rotation);
+          ctx.fillStyle = '#FADBE3';
+          ctx.fillRect(-player.size / 2, -player.size / 2, player.size, player.size);
+          ctx.strokeStyle = '#FFD166';
+          ctx.lineWidth = 2.5;
+          ctx.strokeRect(-player.size / 2, -player.size / 2, player.size, player.size);
+          ctx.font = '15px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('💘', 0, 1);
+          ctx.restore();
+        }
 
         if (!isRunning) {
-          ctx.fillStyle = 'rgba(29, 5, 13, 0.72)';
+          ctx.fillStyle = 'rgba(25, 4, 11, 0.74)';
           ctx.fillRect(0, 0, W, H);
           ctx.fillStyle = '#FFF9F5';
           ctx.font = '900 15px Inter, sans-serif';
           ctx.textAlign = 'center';
           ctx.fillText(
-            isGameOver ? `Столкновение! Собрано +${runStars} ✨` : 'Нажми «Прыжок» или тапни по трассе!',
+            isGameOver
+              ? `Пробег ${Math.floor(distance)}м! Заработано +${runStars} ✨`
+              : 'Тапни, нажми «Прыжок» или Space!',
             W / 2,
-            H / 2 - 10
+            H / 2 - 11
           );
-          ctx.fillStyle = '#FADBE3';
+          ctx.fillStyle = '#FFD166';
           ctx.font = '700 11px Inter, sans-serif';
           ctx.fillText(
             isGameOver
-              ? 'Тапни, чтобы начать новый забег 🚀'
-              : `Лимит игры: ${cap} ✨ в день`,
+              ? 'Нажми, чтобы начать новый забег 🚀'
+              : `+${STARS_PER_STEP} ✨ за каждые ${DISTANCE_STEP_METERS}м • Лимит ${cap} ✨/день`,
             W / 2,
-            H / 2 + 13
+            H / 2 + 12
           );
         }
 
@@ -1917,7 +2001,6 @@
       }
 
       function loop() {
-        if (!isRunning) return;
         updatePhysics();
         drawFrame();
         if (isRunning) {
