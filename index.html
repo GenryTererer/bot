@@ -445,23 +445,23 @@
       },
       {
         day: 4,
-        id: 'sorter_rush',
+        id: 'love_alchemy',
         badge: 'День 4 • Финал • Игра 1/2',
-        title: 'Конвейер посылок Купидона',
-        sub: 'Лови подарки и сердечки на скорости, собирай комбо и обходи колючки (до 100 ✨ в день).',
+        title: 'Алхимия любви: Секретные рецепты',
+        sub: 'Смешивай стихии нежности, цветов и сладостей, открывай 14 рецептов и собирай до 100 ✨ в день!',
         reward: 100,
         oneTimeOnly: false,
-        type: 'sorter_rush',
+        type: 'love_alchemy',
       },
       {
         day: 4,
-        id: 'arrow_aim',
+        id: 'cupid_dash',
         badge: 'День 4 • Финал • Игра 2/2',
-        title: 'Охота за сердцами Амура',
-        sub: 'Попадай по движущимся целям на арене, держи серию и зарабатывай до 100 ✨ в день.',
+        title: 'Купидон Дэш (Geometry Dash)',
+        sub: 'Прыгай через колючки, лети по платформам и собирай кристаллы на трассе (до 100 ✨ в день)!',
         reward: 100,
         oneTimeOnly: false,
-        type: 'arrow_aim',
+        type: 'cupid_dash',
       },
     ];
 
@@ -520,8 +520,8 @@
         correct: 0,
       },
       {
-        q: '3. Как лучше всего проходить финальные игры 4-го дня?',
-        opts: ['Ловить подарки и держать комбо 🎯', 'Кликать куда попало', 'Пропустить финал'],
+        q: '3. Что помогает проходить «Купидон Дэш» на 100%?',
+        opts: ['Точный прыжок и чувство ритма 🚀', 'Закрытые глаза', 'Остановка посередине'],
         correct: 0,
       },
       {
@@ -540,6 +540,7 @@
       bestMerge: 0,
       selectedGifts: [],
       unlockedDays: UNLOCKED_DAY_LIMIT,
+      alchemyDiscovered: ['love', 'choco', 'rose', 'cloud'],
     };
 
     let state = loadState();
@@ -569,6 +570,9 @@
         Number(rawObj.unlockedDays || 0),
         redeemed.includes('ФИНАЛ') ? 4 : 0
       );
+      const discovered = Array.isArray(rawObj.alchemyDiscovered) && rawObj.alchemyDiscovered.length >= 4
+        ? rawObj.alchemyDiscovered
+        : ['love', 'choco', 'rose', 'cloud'];
       return {
         ...DEFAULT_STATE,
         ...rawObj,
@@ -578,6 +582,7 @@
         dailyEarned: rawObj.dailyEarned && typeof rawObj.dailyEarned === 'object' ? rawObj.dailyEarned : {},
         selectedGifts: Array.isArray(rawObj.selectedGifts) ? rawObj.selectedGifts : [],
         unlockedDays: unlocked,
+        alchemyDiscovered: discovered,
       };
     }
 
@@ -1007,7 +1012,7 @@
             showGiftPopup(
               '🏆',
               '4-й день открыт и +20 ✨!',
-              'Промокод «ФИНАЛ» зачислил +20 ✨ и открыл все задания 4-го дня: финальный тест и две новые игры!'
+              'Промокод «ФИНАЛ» зачислил +20 ✨ и открыл все задания 4-го дня: финальный тест, «Алхимию любви» и «Купидон Дэш»!'
             );
           } else {
             if (feedback) {
@@ -1048,10 +1053,10 @@
 
       if (item.type === 'day4_quiz') {
         renderDay4Quiz(body, item);
-      } else if (item.type === 'sorter_rush') {
-        renderSorterRushGame(body, item);
-      } else if (item.type === 'arrow_aim') {
-        renderArrowAimGame(body, item);
+      } else if (item.type === 'love_alchemy') {
+        renderLoveAlchemyGame(body, item);
+      } else if (item.type === 'cupid_dash') {
+        renderCupidDashGame(body, item);
       } else {
         body.innerHTML = `
           <div class="p-4 rounded-2xl bg-cupid-blushSoft/70 border border-cupid-blush text-xs font-bold text-cupid-dark space-y-3">
@@ -1147,343 +1152,495 @@
       drawQuestion();
     }
 
-    // Игра 4-го дня №1: «Конвейер посылок Купидона» (живой поток элементов на 25 сек, комбо, ловушки, до 100 ✨)
-    function renderSorterRushGame(container, item) {
+    // ==================== ИГРА 4-ГО ДНЯ №1: «АЛХИМИЯ ЛЮБВИ» ====================
+    function renderLoveAlchemyGame(container, item) {
       const cap = getGameCap(item);
-      let timeLeft = 25;
-      let combo = 0;
-      let earnedInRun = 0;
-      let running = false;
-      let lanes = [];
-      let nextId = 1;
-      let tickTimer = null;
-      let spawnTimer = null;
+      const ELEMENTS = {
+        love: { emoji: '💖', name: 'Нежность' },
+        choco: { emoji: '🍫', name: 'Шоколад' },
+        rose: { emoji: '🌹', name: 'Роза' },
+        cloud: { emoji: '☁️', name: 'Облачко' },
+        bouquet: { emoji: '💐', name: 'Букет мечты' },
+        truffle: { emoji: '🍬', name: 'Трюфель' },
+        sweet_box: { emoji: '🎁', name: 'Сладкий бокс' },
+        wing: { emoji: '🕊️', name: 'Крылья Амура' },
+        starlight: { emoji: '🌟', name: 'Звёздный свет' },
+        picnic: { emoji: '🧺', name: 'Пикник в облаках' },
+        perfume: { emoji: '🧴', name: 'Аромат роз' },
+        letter: { emoji: '💌', name: 'Тайное письмо' },
+        date_night: { emoji: '🕯️', name: 'Вечер при свечах' },
+        crown_gift: { emoji: '👑', name: 'Главный сюрприз' },
+      };
 
-      function stopTimers() {
-        if (tickTimer) {
-          clearInterval(tickTimer);
-          tickTimer = null;
-        }
-        if (spawnTimer) {
-          clearInterval(spawnTimer);
-          spawnTimer = null;
-        }
+      const RECIPES = [
+        { a: 'rose', b: 'rose', res: 'bouquet', stars: 8 },
+        { a: 'love', b: 'choco', res: 'truffle', stars: 8 },
+        { a: 'choco', b: 'truffle', res: 'sweet_box', stars: 9 },
+        { a: 'love', b: 'cloud', res: 'wing', stars: 8 },
+        { a: 'cloud', b: 'cloud', res: 'starlight', stars: 8 },
+        { a: 'cloud', b: 'sweet_box', res: 'picnic', stars: 10 },
+        { a: 'rose', b: 'cloud', res: 'perfume', stars: 9 },
+        { a: 'love', b: 'wing', res: 'letter', stars: 10 },
+        { a: 'bouquet', b: 'starlight', res: 'date_night', stars: 12 },
+        { a: 'letter', b: 'date_night', res: 'crown_gift', stars: 16 },
+      ];
+
+      let slotA = null;
+      let slotB = null;
+      let statusMsg = 'Выбери 2 карточки внизу, чтобы смешать их в котле ✨';
+
+      function findRecipe(x, y) {
+        return RECIPES.find((r) => (r.a === x && r.b === y) || (r.a === y && r.b === x)) || null;
       }
 
-      activeGameCleanup = stopTimers;
-
-      function spawnItem() {
-        if (!running) return;
-        const lane = Math.floor(Math.random() * 3);
-        const roll = Math.random();
-        const kind = roll < 0.24 ? 'bomb' : roll < 0.55 ? 'gold' : 'gift';
-        lanes.push({
-          id: nextId++,
-          lane,
-          y: 0, // 0..100%
-          kind,
-          speed: 7 + Math.random() * 4.5,
-        });
-      }
-
-      function renderShell() {
+      function renderAlchemy() {
         const earnedToday = getDailyEarnedFor(item.id);
+        const totalTotal = Object.keys(ELEMENTS).length;
+        const unlockedCount = state.alchemyDiscovered.length;
+
+        const nextHintRecipe = RECIPES.find(
+          (r) =>
+            state.alchemyDiscovered.includes(r.a) &&
+            state.alchemyDiscovered.includes(r.b) &&
+            !state.alchemyDiscovered.includes(r.res)
+        );
+
         container.innerHTML = `
           <div class="space-y-3">
             <div class="flex items-center justify-between text-xs font-black text-cupid-dark bg-cupid-blushSoft/70 p-2.5 rounded-2xl border border-cupid-blush">
-              <span>⏱️ <span id="rushTime">${timeLeft}</span>с</span>
-              <span>🔥 Комбо: x<span id="rushCombo">${combo + 1}</span></span>
-              <span>Сегодня: <span id="rushToday">${earnedToday}</span>/${cap} ✨</span>
+              <span>🧪 Открыто: ${unlockedCount}/${totalTotal}</span>
+              <span>Сегодня: ${earnedToday}/${cap} ✨</span>
             </div>
 
-            <div class="text-[11px] font-bold text-cupid-burgundy/85 text-center">
-              Тапай по 🎁 и 👑💖 до того как упадут! Не трогай 💣
-            </div>
-
-            <div id="rushArena" class="relative h-64 rounded-2xl bg-gradient-to-b from-cupid-cream to-cupid-blushSoft/70 border border-cupid-blush overflow-hidden grid grid-cols-3">
-              <div class="border-r border-cupid-blush/50 h-full"></div>
-              <div class="border-r border-cupid-blush/50 h-full"></div>
-              <div class="h-full"></div>
-              <div id="rushEntities" class="absolute inset-0"></div>
-            </div>
-
-            <div class="flex items-center justify-between gap-2">
-              <div class="text-xs font-extrabold text-cupid-burgundy">
-                За заход: +<span id="rushEarned">${earnedInRun}</span> ✨
+            <!-- Котёл смешивания -->
+            <div class="p-3 rounded-2xl bg-gradient-to-br from-cupid-blushSoft to-cupid-cream border border-cupid-blush text-center space-y-2">
+              <div class="flex items-center justify-center gap-2">
+                <button type="button" id="clearSlotA" class="w-24 h-16 rounded-2xl bg-white border-2 border-dashed border-cupid-burgundy/40 flex flex-col items-center justify-center cursor-pointer">
+                  ${
+                    slotA
+                      ? `<span class="text-xl">${ELEMENTS[slotA].emoji}</span><span class="text-[10px] font-black text-cupid-dark truncate px-1">${ELEMENTS[slotA].name}</span>`
+                      : `<span class="text-[11px] font-bold text-cupid-burgundy/50">1-й элемент</span>`
+                  }
+                </button>
+                <span class="text-lg font-black text-cupid-burgundy">+</span>
+                <button type="button" id="clearSlotB" class="w-24 h-16 rounded-2xl bg-white border-2 border-dashed border-cupid-burgundy/40 flex flex-col items-center justify-center cursor-pointer">
+                  ${
+                    slotB
+                      ? `<span class="text-xl">${ELEMENTS[slotB].emoji}</span><span class="text-[10px] font-black text-cupid-dark truncate px-1">${ELEMENTS[slotB].name}</span>`
+                      : `<span class="text-[11px] font-bold text-cupid-burgundy/50">2-й элемент</span>`
+                  }
+                </button>
               </div>
-              <button type="button" id="rushToggleBtn" class="btn-primary px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer">
-                ${running ? 'Пауза' : timeLeft <= 0 ? 'Сыграть снова ✨' : 'Старт 🚀'}
-              </button>
+
+              <div class="text-[11px] font-extrabold text-cupid-burgundy min-h-[16px]">${statusMsg}</div>
+
+              <div class="flex items-center justify-center gap-2 pt-1">
+                <button type="button" id="alchemyHintBtn" class="btn-soft px-3 py-1.5 rounded-xl text-[11px] font-extrabold cursor-pointer">
+                  💡 Подсказка
+                </button>
+                <button type="button" id="alchemyResetSlotsBtn" class="btn-soft px-3 py-1.5 rounded-xl text-[11px] font-extrabold cursor-pointer">
+                  Очистить
+                </button>
+              </div>
+            </div>
+
+            <!-- Доступные элементы -->
+            <div class="grid grid-cols-3 gap-1.5 max-h-48 overflow-y-auto pr-0.5">
+              ${state.alchemyDiscovered
+                .map((elId) => {
+                  const el = ELEMENTS[elId];
+                  if (!el) return '';
+                  return `
+                    <button
+                      type="button"
+                      data-el="${elId}"
+                      class="alchemy-el p-2 rounded-xl bg-white hover:bg-cupid-blushSoft border border-cupid-blush text-center transition active:scale-95 cursor-pointer"
+                    >
+                      <div class="text-xl">${el.emoji}</div>
+                      <div class="text-[10px] font-extrabold text-cupid-dark truncate mt-0.5">${el.name}</div>
+                    </button>
+                  `;
+                })
+                .join('')}
             </div>
           </div>
         `;
 
-        const toggleBtn = document.getElementById('rushToggleBtn');
-        if (toggleBtn) {
-          toggleBtn.addEventListener('click', () => {
-            if (!running) {
-              if (timeLeft <= 0) {
-                timeLeft = 25;
-                combo = 0;
-                earnedInRun = 0;
-                lanes = [];
-              }
-              startLoop();
-            } else {
-              stopTimers();
-              running = false;
-              renderShell();
-            }
-          });
-        }
-      }
+        document.getElementById('clearSlotA').addEventListener('click', () => {
+          slotA = null;
+          renderAlchemy();
+        });
+        document.getElementById('clearSlotB').addEventListener('click', () => {
+          slotB = null;
+          renderAlchemy();
+        });
+        document.getElementById('alchemyResetSlotsBtn').addEventListener('click', () => {
+          slotA = null;
+          slotB = null;
+          statusMsg = 'Выбери 2 карточки для смешивания ✨';
+          renderAlchemy();
+        });
+        document.getElementById('alchemyHintBtn').addEventListener('click', () => {
+          if (nextHintRecipe) {
+            statusMsg = `Попробуй смешать «${ELEMENTS[nextHintRecipe.a].name}» + «${ELEMENTS[nextHintRecipe.b].name}» 💡`;
+          } else {
+            statusMsg = 'Все рецепты уже открыты! Можешь повторять любимые комбинации 🏆';
+          }
+          renderAlchemy();
+        });
 
-      function paintEntities() {
-        const box = document.getElementById('rushEntities');
-        if (!box) return;
-        box.innerHTML = '';
-
-        lanes.forEach((ent) => {
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          const leftPct = ent.lane * 33.333 + 16.666;
-          btn.style.left = `${leftPct}%`;
-          btn.style.top = `${Math.min(86, ent.y)}%`;
-          btn.style.transform = 'translate(-50%, -50%)';
-          btn.className =
-            'absolute w-12 h-12 rounded-2xl shadow-md border flex items-center justify-center text-xl font-black transition-transform active:scale-90 cursor-pointer ' +
-            (ent.kind === 'bomb'
-              ? 'bg-rose-100 border-rose-400'
-              : ent.kind === 'gold'
-              ? 'bg-amber-100 border-cupid-gold'
-              : 'bg-white border-cupid-blush');
-          btn.textContent = ent.kind === 'bomb' ? '💣' : ent.kind === 'gold' ? '👑💖' : '🎁';
-
+        container.querySelectorAll('.alchemy-el').forEach((btn) => {
           btn.addEventListener('click', () => {
-            if (!running) return;
-            lanes = lanes.filter((x) => x.id !== ent.id);
-            if (ent.kind === 'bomb') {
-              combo = 0;
-            } else {
-              combo += 1;
-              const base = ent.kind === 'gold' ? 8 : 5;
-              const bonus = Math.min(6, Math.floor(combo / 3) * 2);
-              const added = addDailyGameStars(item.id, cap, base + bonus);
-              earnedInRun += added;
+            const picked = btn.getAttribute('data-el');
+            if (!slotA) {
+              slotA = picked;
+              statusMsg = `Выбрано: ${ELEMENTS[picked].name}. Добавь второй элемент!`;
+              renderAlchemy();
+              return;
             }
-            updateHudOnly();
-            paintEntities();
+            if (!slotB) {
+              slotB = picked;
+              const match = findRecipe(slotA, slotB);
+              if (match) {
+                const resEl = ELEMENTS[match.res];
+                const isNew = !state.alchemyDiscovered.includes(match.res);
+                if (isNew) {
+                  state.alchemyDiscovered.push(match.res);
+                  const added = addDailyGameStars(item.id, cap, match.stars);
+                  statusMsg = `🎉 Новый элемент: ${resEl.emoji} ${resEl.name}! (+${added} ✨)`;
+                } else {
+                  const repeatAdded = addDailyGameStars(item.id, cap, 2);
+                  statusMsg = `✨ Снова получился ${resEl.emoji} ${resEl.name}! (+${repeatAdded} ✨)`;
+                }
+                saveState();
+              } else {
+                statusMsg = `💫 «${ELEMENTS[slotA].name}» и «${ELEMENTS[slotB].name}» не соединились — попробуй другую пару!`;
+              }
+              setTimeout(() => {
+                slotA = null;
+                slotB = null;
+                if (activeChallenge && activeChallenge.id === item.id) renderAlchemy();
+              }, 750);
+              renderAlchemy();
+            }
           });
-
-          box.appendChild(btn);
         });
       }
 
-      function updateHudOnly() {
-        const tEl = document.getElementById('rushTime');
-        const cEl = document.getElementById('rushCombo');
-        const eEl = document.getElementById('rushEarned');
-        const dEl = document.getElementById('rushToday');
-        if (tEl) tEl.textContent = String(timeLeft);
-        if (cEl) cEl.textContent = String(combo + 1);
-        if (eEl) eEl.textContent = String(earnedInRun);
-        if (dEl) dEl.textContent = String(getDailyEarnedFor(item.id));
+      renderAlchemy();
+    }
+
+    // ==================== ИГРА 4-ГО ДНЯ №2: «КУПИДОН ДЭШ» (GEOMETRY DASH) ====================
+    function renderCupidDashGame(container, item) {
+      const cap = getGameCap(item);
+      let animId = null;
+      let isRunning = false;
+      let isGameOver = false;
+      let runStars = 0;
+      let distance = 0;
+
+      const W = 380;
+      const H = 210;
+      const GROUND_Y = 172;
+
+      const player = {
+        x: 56,
+        y: GROUND_Y - 26,
+        size: 26,
+        vy: 0,
+        rotation: 0,
+        jumpsLeft: 2,
+      };
+
+      let obstacles = [];
+      let gems = [];
+      let spawnCooldown = 0;
+
+      function stopLoop() {
+        isRunning = false;
+        if (animId) {
+          cancelAnimationFrame(animId);
+          animId = null;
+        }
+      }
+
+      activeGameCleanup = stopLoop;
+
+      function resetRun() {
+        player.y = GROUND_Y - player.size;
+        player.vy = 0;
+        player.rotation = 0;
+        player.jumpsLeft = 2;
+        obstacles = [];
+        gems = [];
+        spawnCooldown = 35;
+        runStars = 0;
+        distance = 0;
+        isGameOver = false;
+      }
+
+      function jump() {
+        if (isGameOver) {
+          resetRun();
+          startLoop();
+          return;
+        }
+        if (!isRunning) {
+          startLoop();
+        }
+        if (player.jumpsLeft > 0) {
+          player.vy = player.jumpsLeft === 2 ? -9.6 : -8.4;
+          player.jumpsLeft -= 1;
+        }
+      }
+
+      function renderLayout() {
+        const earnedToday = getDailyEarnedFor(item.id);
+        container.innerHTML = `
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between text-xs font-black text-cupid-dark bg-cupid-blushSoft/70 p-2.5 rounded-2xl border border-cupid-blush">
+              <span>🚀 Дистанция: <span id="dashDist">0</span>м</span>
+              <span>✨ Забег: +<span id="dashRunStars">0</span></span>
+              <span>Сегодня: <span id="dashToday">${earnedToday}</span>/${cap} ✨</span>
+            </div>
+
+            <div class="rounded-2xl overflow-hidden border-2 border-cupid-burgundy/40 bg-cupid-dark shadow-inner">
+              <canvas id="dashCanvas" width="${W}" height="${H}" class="w-full h-auto block cursor-pointer"></canvas>
+            </div>
+
+            <button
+              type="button"
+              id="dashJumpBtn"
+              class="btn-primary w-full py-3 px-4 rounded-2xl text-sm font-extrabold cursor-pointer"
+            >
+              ⬆️ Прыжок (доступен двойной прыжок!)
+            </button>
+          </div>
+        `;
+
+        const canvas = document.getElementById('dashCanvas');
+        const jumpBtn = document.getElementById('dashJumpBtn');
+        if (canvas) {
+          canvas.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            jump();
+          });
+        }
+        if (jumpBtn) {
+          jumpBtn.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            jump();
+          });
+        }
+        drawFrame();
+      }
+
+      function updatePhysics() {
+        const speed = Math.min(8.2, 4.4 + distance * 0.0022);
+        distance += speed * 0.25;
+
+        // Гравитация и движение игрока
+        player.vy += 0.54;
+        player.y += player.vy;
+
+        if (player.y >= GROUND_Y - player.size) {
+          player.y = GROUND_Y - player.size;
+          player.vy = 0;
+          player.jumpsLeft = 2;
+          player.rotation = Math.round(player.rotation / (Math.PI / 2)) * (Math.PI / 2);
+        } else {
+          player.rotation += 0.14;
+        }
+
+        // Генерация шипов и кристаллов
+        spawnCooldown -= 1;
+        if (spawnCooldown <= 0) {
+          const doubleSpike = Math.random() < 0.32 && distance > 40;
+          obstacles.push({
+            x: W + 20,
+            w: doubleSpike ? 38 : 22,
+            h: 24,
+          });
+          gems.push({
+            x: W + 30,
+            y: doubleSpike ? GROUND_Y - 76 : GROUND_Y - 58,
+            r: 9,
+            taken: false,
+          });
+          spawnCooldown = Math.max(46, Math.round(78 - speed * 3 + Math.random() * 24));
+        }
+
+        obstacles.forEach((ob) => {
+          ob.x -= speed;
+        });
+        gems.forEach((gm) => {
+          gm.x -= speed;
+        });
+
+        obstacles = obstacles.filter((ob) => ob.x + ob.w > -20);
+        gems = gems.filter((gm) => gm.x + gm.r > -20 && !gm.taken);
+
+        // Сбор звёздочек
+        const pxCenter = player.x + player.size / 2;
+        const pyCenter = player.y + player.size / 2;
+        gems.forEach((gm) => {
+          const dx = pxCenter - gm.x;
+          const dy = pyCenter - gm.y;
+          if (!gm.taken && Math.hypot(dx, dy) < player.size * 0.65 + gm.r) {
+            gm.taken = true;
+            const granted = addDailyGameStars(item.id, cap, 4);
+            runStars += granted;
+          }
+        });
+
+        // Проверка столкновения с шипами (чуть мягкий хитбокс для честности)
+        const hitPad = 5;
+        for (let i = 0; i < obstacles.length; i++) {
+          const ob = obstacles[i];
+          const pLeft = player.x + hitPad;
+          const pRight = player.x + player.size - hitPad;
+          const pBottom = player.y + player.size - 3;
+          const obLeft = ob.x + 4;
+          const obRight = ob.x + ob.w - 4;
+          const obTop = GROUND_Y - ob.h + 5;
+
+          if (pRight > obLeft && pLeft < obRight && pBottom > obTop) {
+            isGameOver = true;
+            stopLoop();
+            const distBonus = Math.min(12, Math.floor(distance / 45) * 2);
+            if (distBonus > 0) {
+              runStars += addDailyGameStars(item.id, cap, distBonus);
+            }
+            break;
+          }
+        }
+      }
+
+      function drawFrame() {
+        const canvas = document.getElementById('dashCanvas');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+
+        // Неоново-бордовый фон в стиле Geometry Dash + Купидон
+        const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+        bgGrad.addColorStop(0, '#2A0813');
+        bgGrad.addColorStop(1, '#5D1329');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, W, H);
+
+        // Фоновая сетка
+        ctx.strokeStyle = 'rgba(250, 219, 227, 0.08)';
+        ctx.lineWidth = 1;
+        const offset = (distance * 2) % 28;
+        for (let gx = -offset; gx < W; gx += 28) {
+          ctx.beginPath();
+          ctx.moveTo(gx, 0);
+          ctx.lineTo(gx, GROUND_Y);
+          ctx.stroke();
+        }
+
+        // Пол трассы
+        ctx.fillStyle = '#1D050D';
+        ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
+        ctx.strokeStyle = '#FADBE3';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, GROUND_Y);
+        ctx.lineTo(W, GROUND_Y);
+        ctx.stroke();
+
+        // Кристаллы-звёзды
+        gems.forEach((gm) => {
+          ctx.fillStyle = '#FFD166';
+          ctx.beginPath();
+          ctx.arc(gm.x, gm.y, gm.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#3E0D1C';
+          ctx.font = 'bold 11px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('✨', gm.x, gm.y + 0.5);
+        });
+
+        // Шипы
+        obstacles.forEach((ob) => {
+          const count = ob.w > 28 ? 2 : 1;
+          const singleW = ob.w / count;
+          for (let s = 0; s < count; s++) {
+            const sx = ob.x + s * singleW;
+            ctx.fillStyle = '#FF4D79';
+            ctx.beginPath();
+            ctx.moveTo(sx, GROUND_Y);
+            ctx.lineTo(sx + singleW / 2, GROUND_Y - ob.h);
+            ctx.lineTo(sx + singleW, GROUND_Y);
+            ctx.closePath();
+            ctx.fill();
+            ctx.strokeStyle = '#FFF9F5';
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+          }
+        });
+
+        // Кубик Купидона с вращением
+        ctx.save();
+        ctx.translate(player.x + player.size / 2, player.y + player.size / 2);
+        ctx.rotate(player.rotation);
+        ctx.fillStyle = '#FADBE3';
+        ctx.fillRect(-player.size / 2, -player.size / 2, player.size, player.size);
+        ctx.strokeStyle = '#CF8C25';
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(-player.size / 2, -player.size / 2, player.size, player.size);
+        ctx.font = '15px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('💘', 0, 1);
+        ctx.restore();
+
+        // Оверлей старта / финиша
+        if (!isRunning) {
+          ctx.fillStyle = 'rgba(29, 5, 13, 0.68)';
+          ctx.fillRect(0, 0, W, H);
+          ctx.fillStyle = '#FFF9F5';
+          ctx.font = '900 16px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(
+            isGameOver ? `Столкновение! Собрано +${runStars} ✨` : 'Нажми «Прыжок» или тапни по трассе!',
+            W / 2,
+            H / 2 - 10
+          );
+          ctx.fillStyle = '#FADBE3';
+          ctx.font = '700 12px Inter, sans-serif';
+          ctx.fillText(
+            isGameOver ? 'Тапни, чтобы побежать заново 🚀' : 'Перепрыгивай шипы и собирай ✨',
+            W / 2,
+            H / 2 + 14
+          );
+        }
+
+        const dEl = document.getElementById('dashDist');
+        const rEl = document.getElementById('dashRunStars');
+        const tEl = document.getElementById('dashToday');
+        if (dEl) dEl.textContent = String(Math.floor(distance));
+        if (rEl) rEl.textContent = String(runStars);
+        if (tEl) tEl.textContent = String(getDailyEarnedFor(item.id));
+      }
+
+      function loop() {
+        if (!isRunning) return;
+        updatePhysics();
+        drawFrame();
+        if (isRunning) {
+          animId = requestAnimationFrame(loop);
+        }
       }
 
       function startLoop() {
-        stopTimers();
-        running = true;
-        renderShell();
-        paintEntities();
-        spawnItem();
-
-        spawnTimer = setInterval(spawnItem, 780);
-        tickTimer = setInterval(() => {
-          timeLeft -= 0.25;
-          lanes.forEach((ent) => {
-            ent.y += ent.speed * 0.42;
-          });
-          lanes = lanes.filter((ent) => {
-            if (ent.y >= 96) {
-              if (ent.kind !== 'bomb') combo = 0;
-              return false;
-            }
-            return true;
-          });
-          if (timeLeft <= 0) {
-            timeLeft = 0;
-            running = false;
-            stopTimers();
-            renderShell();
-            return;
-          }
-          updateHudOnly();
-          paintEntities();
-        }, 250);
+        if (isRunning) return;
+        isRunning = true;
+        animId = requestAnimationFrame(loop);
       }
 
-      renderShell();
-    }
-
-    // Игра 4-го дня №2: «Охота за сердцами Амура» (движущиеся цели по арене, точность и серия, до 100 ✨)
-    function renderArrowAimGame(container, item) {
-      const cap = getGameCap(item);
-      let shotsLeft = 14;
-      let streak = 0;
-      let earnedInGame = 0;
-      let targets = [];
-      let moveTimer = null;
-      let nextTargetId = 1;
-
-      function stopMove() {
-        if (moveTimer) {
-          clearInterval(moveTimer);
-          moveTimer = null;
-        }
-      }
-
-      activeGameCleanup = stopMove;
-
-      function initTargets() {
-        targets = [0, 1, 2, 3].map((i) => ({
-          id: nextTargetId++,
-          x: 18 + i * 21,
-          y: 22 + (i % 2) * 44,
-          vx: (i % 2 === 0 ? 1 : -1) * (2.6 + Math.random() * 1.6),
-          vy: (i < 2 ? 1 : -1) * (1.8 + Math.random() * 1.4),
-          isDecoy: i === 3,
-        }));
-      }
-
-      function stepTargets() {
-        targets.forEach((t) => {
-          t.x += t.vx;
-          t.y += t.vy;
-          if (t.x < 14 || t.x > 86) t.vx *= -1;
-          if (t.y < 16 || t.y > 84) t.vy *= -1;
-          t.x = Math.max(14, Math.min(86, t.x));
-          t.y = Math.max(16, Math.min(84, t.y));
-        });
-        drawTargets();
-      }
-
-      function drawTargets() {
-        const arena = document.getElementById('aimArena');
-        if (!arena) return;
-        arena.innerHTML = '';
-
-        targets.forEach((t) => {
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.style.left = `${t.x}%`;
-          btn.style.top = `${t.y}%`;
-          btn.style.transform = 'translate(-50%, -50%)';
-          btn.className =
-            'absolute w-12 h-12 rounded-full border shadow-md flex items-center justify-center text-xl font-black transition-transform active:scale-75 cursor-pointer ' +
-            (t.isDecoy
-              ? 'bg-slate-100 border-slate-300'
-              : 'bg-gradient-to-br from-cupid-blush to-white border-cupid-burgundy');
-          btn.textContent = t.isDecoy ? '🌩️' : '💘';
-
-          btn.addEventListener('click', () => {
-            if (shotsLeft <= 0) return;
-            shotsLeft -= 1;
-
-            if (t.isDecoy) {
-              streak = 0;
-            } else {
-              streak += 1;
-              const pts = 8 + Math.min(8, streak * 2);
-              const added = addDailyGameStars(item.id, cap, pts);
-              earnedInGame += added;
-            }
-
-            t.x = 16 + Math.random() * 68;
-            t.y = 18 + Math.random() * 64;
-            t.isDecoy = Math.random() < 0.28;
-
-            if (shotsLeft <= 0) {
-              stopMove();
-              renderBoard();
-            } else {
-              updateAimHud();
-              drawTargets();
-            }
-          });
-
-          arena.appendChild(btn);
-        });
-      }
-
-      function updateAimHud() {
-        const sEl = document.getElementById('aimShots');
-        const stEl = document.getElementById('aimStreak');
-        const eEl = document.getElementById('aimEarned');
-        const dEl = document.getElementById('aimToday');
-        if (sEl) sEl.textContent = String(shotsLeft);
-        if (stEl) stEl.textContent = String(streak);
-        if (eEl) eEl.textContent = String(earnedInGame);
-        if (dEl) dEl.textContent = String(getDailyEarnedFor(item.id));
-      }
-
-      function renderBoard() {
-        const earnedToday = getDailyEarnedFor(item.id);
-        container.innerHTML = `
-          <div class="space-y-3">
-            <div class="flex items-center justify-between text-xs font-black text-cupid-dark bg-cupid-blushSoft/70 p-2.5 rounded-2xl border border-cupid-blush">
-              <span>🎯 Выстрелов: <span id="aimShots">${shotsLeft}</span></span>
-              <span>✨ Серия: <span id="aimStreak">${streak}</span></span>
-              <span>Сегодня: <span id="aimToday">${earnedToday}</span>/${cap} ✨</span>
-            </div>
-
-            <div class="text-[11px] font-bold text-cupid-burgundy/85 text-center">
-              Попадай по летящим сердечкам 💘 и обходи тучи 🌩️!
-            </div>
-
-            ${
-              shotsLeft > 0
-                ? `<div id="aimArena" class="relative h-64 rounded-2xl bg-gradient-to-br from-cupid-cream via-white to-cupid-blushSoft border border-cupid-blush overflow-hidden"></div>`
-                : `
-                <div class="p-4 rounded-2xl bg-cupid-blushSoft border border-cupid-blush text-center space-y-2">
-                  <div class="text-3xl">🏹</div>
-                  <div class="text-base font-black text-cupid-dark">Раунд окончен!</div>
-                  <div class="text-xs font-extrabold text-cupid-burgundy">
-                    Заработано за раунд: +${earnedInGame} ✨
-                  </div>
-                  <button type="button" id="restartAimBtn" class="btn-primary w-full mt-2 py-2.5 px-4 rounded-xl text-xs font-extrabold cursor-pointer">
-                    Новый раунд ✨
-                  </button>
-                </div>
-              `
-            }
-          </div>
-        `;
-
-        if (shotsLeft > 0) {
-          drawTargets();
-        } else {
-          const rBtn = document.getElementById('restartAimBtn');
-          if (rBtn) {
-            rBtn.addEventListener('click', () => {
-              shotsLeft = 14;
-              streak = 0;
-              earnedInGame = 0;
-              initTargets();
-              renderBoard();
-              startAimLoop();
-            });
-          }
-        }
-      }
-
-      function startAimLoop() {
-        stopMove();
-        moveTimer = setInterval(stepTargets, 65);
-      }
-
-      initTargets();
-      renderBoard();
-      startAimLoop();
+      renderLayout();
     }
 
     document.getElementById('closeChallengeBtn').addEventListener('click', closeChallengeModal);
